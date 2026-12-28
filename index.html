@@ -631,7 +631,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='xlfull'){exportarXlsx(true);}
   else if(b.id==='dighist'){salvarHist();}
   else if(b.id==='histall'){baixarHist(HVIS);}
-  else if(b.dataset.hdl!==undefined){baixarHist([+b.dataset.hdl]);}
+  else if(b.dataset.hdl!==undefined){baixarHist([/^a/.test(b.dataset.hdl)?b.dataset.hdl:+b.dataset.hdl]);}
   else if(b.dataset.hop!==undefined){const h=loadHist()[+b.dataset.hop];if(h){S=norm(Object.assign(defaults(),JSON.parse(JSON.stringify(h.S))));renderAll();update();location.hash='simulador';showTab('simulador');}}
   else if(b.dataset.hdel!==undefined){const a=loadHist(),del=a.splice(+b.dataset.hdel,1)[0];saveHist(a);renderHist();renderOrc();if(del)nuvemDel(del);}
   else if(b.id==='copyprop'){const t=proposta(),done=m=>{const c=$('copymsg');if(c)c.textContent=m};
@@ -829,7 +829,7 @@ function exportarXlsx(completo){
 const HKEY='frete-historico-v1';
 function loadHist(){try{return JSON.parse(localStorage.getItem(HKEY)||'[]')}catch(e){return []}}
 function saveHist(a){try{localStorage.setItem(HKEY,JSON.stringify(a));return true}catch(e){return false}}
-function proximoNum(){const n=loadHist().map(h=>String(h.num)).filter(x=>/^\d+$/.test(x)).map(Number);return n.length?String(Math.max(...n)+1):''}
+function proximoNum(){const n=loadHist().map(h=>String(h.num)).filter(x=>/^\d+$/.test(x)).map(Number);let am=0;try{am=+localStorage.getItem('frete-antmax')||0}catch(e){}if(am)n.push(am);return n.length?String(Math.max(...n)+1):''}
 const DIG_HEAD=['Nº Orçamento','Cliente','Contato','Telefone','e-mail','Data','Origem','UF','Destino','UF','Localização','Km','Pedágios','Objeto','Descritivo_1','Descritivo_2','Descritivo_3','Descritivo_4','Descritivo_5','Descritivo_6','Descritivo_7',
   'Vr. Frete_1','Qt.1','Observação','Vr. Frete_2','Qt.2','Observação','Vr. Frete_3','Qt.3','Observação','Vr. Frete_4','Qt.4','Observação','Vr. Frete_5','Qt.5','Observação','Vr. Frete_6','Qt.6','Observação','Vr. Frete_7','Qt.7','Observação',
   'VALOR TOTAL','Observação','ICMS','Seguro','Pedágios','Autorizações','Condição Pagto','Carga/Descarga','Validade','Programação','Estadias','Transit Time'];
@@ -851,9 +851,15 @@ function digRow(Sx,r){
   ['icms','seguro','ped','aut','pag','carga','validade','prog','estadias','transit'].forEach((k,j)=>row[44+j]=T(c[k]));
   return row;
 }
+function rawCells(raw){
+  return DIG_HEAD.map((_,k)=>{const v=raw[k];if(v===''||v==null)return null;
+    if(k===5&&typeof v==='number')return {v,s:XS.date};
+    if(HMONEY.has(k)&&typeof v==='number')return {v,s:XS.num2};
+    return {v:typeof v==='number'?v:String(v)}});
+}
 function xlDigitacao(lista){
   const rows=[[{v:'Transportes Luckmann Ltda.',s:XS.title}],[{v:'CONTROLE DE ORÇAMENTOS',s:XS.bold}],DIG_HEAD.map((_,i)=>({v:i+1})),[],DIG_HEAD.map(v=>({v,s:XS.head}))];
-  lista.forEach((Sx,i)=>rows.push(digRow(Sx,6+i)));
+  lista.forEach((Sx,i)=>rows.push(Sx.__raw?rawCells(Sx.__raw):digRow(Sx,6+i)));
   const w=DIG_HEAD.map(h=>/Descritivo|Objeto|Cliente|Observação|Carga|Estadias|Seguro|ICMS|Condição|Programação|e-mail|Contato/.test(h)?34:(/Data|Telefone|Origem|Destino|Localização/.test(h)?16:13));
   return {name:'Digitação',cols:w,rows};
 }
@@ -868,10 +874,13 @@ function salvarHist(){
   salvarXlsx(buildXlsx([xlDigitacao([S])]),base+'.xlsx').then(()=>{const m=$('xlmsg');if(m&&m.textContent&&!ok)m.textContent+=' (não foi possível guardar no histórico deste navegador)';else if(m&&ok)m.textContent+=' Salvo no histórico.'});
 }
 function baixarHist(idx){
-  const a=loadHist(),l=idx.map(i=>a[i]).filter(Boolean).map(h=>norm(Object.assign(defaults(),JSON.parse(JSON.stringify(h.S)))));
+  const a=loadHist(),l=idx.map(i=>typeof i==='string'?(ANT&&ANT[+i.slice(1)]?{__raw:antRaw(ANT[+i.slice(1)])}:null):(a[i]?norm(Object.assign(defaults(),JSON.parse(JSON.stringify(a[i].S)))):null)).filter(Boolean);
   if(!l.length)return;
-  salvarXlsx(buildXlsx([xlDigitacao(l)]),l.length===1?'Digitacao_'+(a[idx[0]].num||'sem_numero')+'.xlsx':'Historico_Digitacao_'+hojeISO()+'.xlsx');
+  const n0=typeof idx[0]==='string'?(l[0]&&l[0].__raw[0]):(a[idx[0]]&&a[idx[0]].num);
+  salvarXlsx(buildXlsx([xlDigitacao(l)]),l.length===1?'Digitacao_'+(n0||'sem_numero')+'.xlsx':'Historico_Digitacao_'+hojeISO()+'.xlsx');
 }
+let ANT=null,INCANT=false,HLIM=300;
+const antRaw=row=>{const r=new Array(54).fill('');row.forEach((v,k)=>{if(k<54&&v!=null)r[k]=v});if(typeof r[5]==='string'&&r[5])r[5]=serialData(r[5])||'';return r};
 let HREC=[],HVIS=[],HF={q:'',de:'',ate:'',c:{}},HS={c:null,d:1},HALL=false;
 const fold=t=>String(t==null?'':t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const HMONEY=new Set([12,21,24,27,30,33,36,39,42]);
@@ -891,7 +900,15 @@ function hrecs(){
       return String(v)});
     const o=Sx.orc,rota=(o.origem?o.origem+'/':'')+Sx.P.o+' → '+(o.destino?o.destino+'/':'')+Sx.P.d;
     return {i,raw,disp,rota,iso:o.data||'',txt:fold(disp.join(' ')+' '+rota)};
-  });
+  }).concat(INCANT&&ANT?ANT.map((row,k)=>{
+    const raw=antRaw(row),disp=raw.map((v,j)=>{
+      if(v===''||v==null)return '';
+      if(j===5&&typeof v==='number'){const d=new Date(Math.round((v-25569)*86400000)).toISOString();return d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4)}
+      if(HMONEY.has(j)&&typeof v==='number')return nf(v,2);
+      return String(v)});
+    const rota=(raw[6]?raw[6]+'/':'')+raw[7]+' → '+(raw[8]?raw[8]+'/':'')+raw[9];
+    return {i:'a'+k,ro:true,raw,disp,rota,iso:row[5]||'',txt:fold(disp.join(' ')+' '+rota)};
+  }).reverse():[]);
 }
 const bkHTML=()=>`<div class="bkbox"><b>Backup do histórico</b>
    <p class="hint" style="margin:4px 0 8px">Guarda o histórico e os cenários salvos em um arquivo no seu computador. Se o navegador perder os dados, restaure o arquivo aqui.</p>
@@ -910,6 +927,7 @@ function renderHist(){
    </div>
    <label class="chk hallchk" style="margin:0 0 8px"><input type="checkbox" id="hall" ${HALL?'checked':''}>Mostrar todas as colunas da Digitação (com filtro por coluna)</label>
    <div class="scroll hscroll"><table class="hist"><thead><tr><th class="hact">Ações</th>${cols.map(k=>`<th><span class="hl" data-hs="${k}">${esc(hname(k))}</span>${HALL?`<input type="text" data-hfc="${k}" value="${esc(HF.c[k]||'')}">`:''}</th>`).join('')}</tr></thead><tbody id="hbody"></tbody></table></div>
+   <p style="margin-top:10px"><button class="btn" id="hmore" type="button" hidden>Mostrar mais</button></p>
    <p style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="histall" type="button">Baixar em Excel (formato Digitação)</button><span id="hcount" class="hint" style="margin:0"></span></p>
    <p class="hint" style="margin-top:6px"><span class="dsk">Clique no nome da coluna para ordenar. </span>O histórico fica neste aparelho e, se você entrar na nuvem, também online. Para levar à planilha, baixe o Excel e copie as linhas a partir da linha 6 para o fim da aba Digitação.</p>
    ${nuvemHTML()}${bkHTML()}
@@ -923,11 +941,12 @@ function fillHist(){
   if(HS.c!=null&&cols.includes(HS.c)){const k=HS.c,d=HS.d;a=a.slice().sort((x,y)=>{const u=hval(x,k),v=hval(y,k),eu=u===''||u==null,ev=v===''||v==null;
     if(eu||ev)return eu&&ev?0:(eu?1:-1);return (typeof u==='number'&&typeof v==='number'?u-v:fold(u).localeCompare(fold(v),'pt-BR',{numeric:true}))*d})}
   HVIS=a.map(r=>r.i);
-  b.innerHTML=a.map(r=>`<tr><td class="hact"><button class="btn" data-hop="${r.i}" type="button">Abrir</button> <button class="btn" data-hdl="${r.i}" type="button">Baixar</button> <button class="btn del" data-hdel="${r.i}" type="button">Excluir</button></td>`+
+  b.innerHTML=a.slice(0,HLIM).map(r=>`<tr><td class="hact">${r.ro?'<span class="hint">antigo</span> ':`<button class="btn" data-hop="${r.i}" type="button">Abrir</button> `}<button class="btn" data-hdl="${r.i}" type="button">Baixar</button>${r.ro?'':` <button class="btn del" data-hdel="${r.i}" type="button">Excluir</button>`}</td>`+
     cols.map(k=>{const t=hdisp(r,k);return `<td${HMONEY.has(k)||k===11||k===0?' class="n"':''} data-l="${esc(hname(k))}" title="${esc(t)}">${esc(t)}</td>`}).join('')+'</tr>').join('')||`<tr><td colspan="${cols.length+1}" class="hint" style="padding:14px">Nenhum orçamento com esses filtros.</td></tr>`;
   document.querySelectorAll('#tab-historico [data-hs]').forEach(s=>{const k=s.dataset.hs==='r'?'r':+s.dataset.hs;s.textContent=hname(k)+(HS.c===k?(HS.d>0?' ▲':' ▼'):'')});
   const tot=a.reduce((x,r)=>x+(+r.raw[42]||0),0),c=$('hcount');
-  if(c)c.textContent=`${a.length} de ${HREC.length} orçamentos. Soma dos valores: ${brl(tot)}`;
+  if(c)c.textContent=`${a.length} de ${HREC.length} orçamentos`+(a.length>HLIM?` (mostrando ${HLIM})`:'')+`. Soma dos valores: ${brl(tot)}`;
+  const mo=$('hmore');if(mo){mo.hidden=a.length<=HLIM;mo.textContent=`Mostrar mais ${Math.min(300,a.length-HLIM)}`}
   const h=$('histall');if(h){h.disabled=!a.length;h.textContent=a.length===HREC.length?'Baixar todos em Excel (formato Digitação)':`Baixar os ${a.length} exibidos em Excel (formato Digitação)`}
 }
 function backupObj(){return {tipo:'frete-backup',versao:1,criado:new Date().toISOString(),historico:loadHist(),cenarios:loadScn()||[]}}
@@ -958,13 +977,14 @@ async function restaurarBackup(file){
 }
 (()=>{const t=document.getElementById('tab-historico');
   t.addEventListener('input',e=>{const el=e.target;
-    if(el.dataset.hf){HF[el.dataset.hf]=el.value;fillHist()}
-    else if(el.dataset.hfc!==undefined){HF.c[el.dataset.hfc]=el.value;fillHist()}});
+    if(el.dataset.hf){HF[el.dataset.hf]=el.value;HLIM=300;fillHist()}
+    else if(el.dataset.hfc!==undefined){HF.c[el.dataset.hfc]=el.value;HLIM=300;fillHist()}});
   t.addEventListener('change',e=>{if(e.target.id==='hall'){HALL=e.target.checked;HS={c:null,d:1};renderHist()}
     else if(e.target.id==='bkin'){const f=e.target.files[0];if(f)restaurarBackup(f);e.target.value=''}});
   t.addEventListener('click',e=>{
     const s=e.target.closest('[data-hs]');
     if(s){const k=s.dataset.hs==='r'?'r':+s.dataset.hs;if(HS.c===k){if(HS.d>0)HS.d=-1;else HS.c=null}else{HS.c=k;HS.d=1}fillHist();return}
+    if(e.target.closest('#hmore')){HLIM+=300;fillHist();return}
     if(e.target.closest('#bkup')){salvarBackup();return}
     if(e.target.closest('#hclear')){HF={q:'',de:'',ate:'',c:{}};HS={c:null,d:1};renderHist()}});
 })();
@@ -1018,9 +1038,41 @@ async function nuvemSync(){
   }catch(e){NMSG='Não foi possível sincronizar: '+e.message}
   NBUSY=false;renderHist();
 }
+async function antCarregar(){
+  if(!SES)return false;
+  try{
+    const out=[];
+    for(let ini=0;;ini+=1000){
+      const H=Object.assign(await sbAuth(),{'Range-Unit':'items',Range:ini+'-'+(ini+999)});
+      const r=await sbReq('/rest/v1/orcamentos_antigos?select=dados&order=ord.asc',{headers:H});
+      r.forEach(x=>out.push(x.dados));
+      NMSG=`Carregando orçamentos antigos: ${out.length}...`;const m=$('nmsg');if(m)m.textContent=NMSG;
+      if(r.length<1000)break}
+    ANT=out;NMSG=ANT.length?`${ANT.length} orçamentos antigos carregados.`:'Nenhum orçamento antigo na nuvem ainda. Use "Importar orçamentos antigos".';return true;
+  }catch(e){NMSG='Não foi possível carregar os orçamentos antigos: '+e.message;return false}
+}
+async function antImportar(file){
+  const m=t=>{NMSG=t;const x=$('nmsg');if(x)x.textContent=t};
+  try{
+    if(file.size>60*1024*1024){m('Arquivo grande demais.');return}
+    const d=JSON.parse(await file.text());
+    if(!d||d.tipo!=='frete-antigos'||!Array.isArray(d.linhas)){m('Este arquivo não parece ser de orçamentos antigos.');return}
+    const L=d.linhas.filter(x=>Array.isArray(x)&&x[0]!=null&&String(x[0]).trim());
+    let feito=0,mx=0;
+    for(let i=0;i<L.length;i+=400){
+      const lote=L.slice(i,i+400).map((x,j)=>({numero:String(x[0]).trim(),ord:i+j,dados:x}));
+      await sbReq('/rest/v1/orcamentos_antigos?on_conflict=user_id,numero',{method:'POST',headers:Object.assign(await sbAuth(),{Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify(lote)});
+      feito+=lote.length;m(`Enviando para a nuvem: ${feito} de ${L.length}...`)}
+    L.forEach(x=>{if(/^\d+$/.test(String(x[0]).trim()))mx=Math.max(mx,+x[0])});
+    try{if(mx)localStorage.setItem('frete-antmax',String(mx))}catch(e){}
+    ANT=null;INCANT=true;await antCarregar();NMSG=`Importados ${feito} orçamentos antigos. `+NMSG;renderHist();
+  }catch(e){m('Não foi possível importar: '+e.message)}
+}
 const nuvemHTML=()=>SES
  ?`<div class="bkbox"><b>Nuvem</b> <span class="hint">conectado como ${esc(SES.email||'')}</span>
    <p style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn pri" type="button" id="nsync">Sincronizar agora</button><button class="btn" type="button" id="nout">Sair</button></p>
+   <p style="margin:8px 0"><label class="chk"><input type="checkbox" id="hant" ${INCANT?'checked':''}>Mostrar também os orçamentos antigos da planilha${ANT?' ('+ANT.length+')':''}</label>
+   <label class="btn" style="display:inline-block;cursor:pointer;margin-left:6px">Importar orçamentos antigos (.json)<input type="file" id="nimp" accept=".json,application/json" hidden></label></p>
    <p style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="password" id="npw" placeholder="Nova senha (mín. 8 caracteres)" autocomplete="new-password" style="max-width:260px"><button class="btn" type="button" id="npwgo">Trocar senha</button></p>
    <small id="nmsg" style="display:block;min-height:18px">${esc(NMSG)}</small></div>`
  :`<div class="bkbox"><b>Nuvem</b> <span class="hint">entre para guardar o histórico online e ver o mesmo histórico no computador e no celular</span>
@@ -1032,10 +1084,13 @@ const nuvemHTML=()=>SES
     if(e.target.closest('#nin')){const em=$('nemail').value.trim(),pw=$('nsenha').value;if(!em||!pw){m('Informe e-mail e senha.');return}
       m('Entrando...');try{await nuvemLogin(em,pw);await nuvemSync()}catch(er){m(er.status===400?'E-mail ou senha incorretos.':'Não foi possível entrar: '+er.message)}}
     else if(e.target.closest('#nsync'))nuvemSync();
-    else if(e.target.closest('#nout')){sesSave(null);NMSG='Você saiu da nuvem. O histórico continua salvo neste aparelho.';renderHist()}
+    else if(e.target.closest('#nout')){sesSave(null);ANT=null;INCANT=false;NMSG='Você saiu da nuvem. O histórico continua salvo neste aparelho.';renderHist()}
     else if(e.target.closest('#npwgo')){const pw=$('npw').value;if(pw.length<8){m('A senha precisa ter pelo menos 8 caracteres.');return}
       try{await sbReq('/auth/v1/user',{method:'PUT',headers:await sbAuth(),body:JSON.stringify({password:pw})});$('npw').value='';m('Senha alterada.')}catch(er){m('Não foi possível trocar a senha: '+er.message)}}
   });
+  t.addEventListener('change',async e=>{
+    if(e.target.id==='hant'){INCANT=e.target.checked;HLIM=300;if(INCANT&&!ANT){NMSG='Carregando orçamentos antigos...';renderHist();await antCarregar()}renderHist()}
+    else if(e.target.id==='nimp'){const f=e.target.files[0];e.target.value='';if(f)antImportar(f)}});
   t.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='nsenha'||e.target.id==='nemail'))$('nin').click()});
 })();
 /* abas */
