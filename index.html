@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Simulador de cobrança de frete</title>
+<meta name="claude:search" content="Simulador de cobrança de frete para transportadora de carga pesada, baseado em planilha. Informe rota, quilometragem, diesel, pedágios, diárias, seguro, impostos e margens, adicione linhas de equipamentos, escolta e guindaste, e veja custo da viagem, sugestão de frete e resultado líquido. Inclui custo por km rodado, custo de pneus e tabelas de ICMS e seguro por rota.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#e9edf0;--card:#fff;--ink:#1d2226;--mute:#5b666e;--line:#cfd6db;--field:#f3f5f7;--road:#262b30;--sign:#f2b705;--good:#1f7a4d;--bad:#b3261e;--warn:#8a5a00;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1d2226;--ink:#eceff1;--mute:#9aa6ae;--line:#323a40;--field:#14181b;--road:#0d0f11;--good:#58c08a;--bad:#ff8a80;--warn:#ffcf66;color-scheme:dark}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
+h1,h2,h3,.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.2px}
+header{background:var(--road);color:#f3f5f6;padding:18px 20px 0}
+.hwrap{max-width:1180px;margin:0 auto}
+header h1{margin:0;font-size:30px;line-height:1.1}
+header p{margin:2px 0 12px;color:#b4bec5;font-size:14px}
+nav{display:flex;gap:2px;overflow-x:auto}
+nav button{font:600 16px "Barlow Condensed",sans-serif;letter-spacing:.3px;background:transparent;color:#b4bec5;border:0;border-bottom:4px solid transparent;padding:10px 16px;cursor:pointer;white-space:nowrap}
+nav button[aria-selected=true]{color:#fff;border-bottom-color:var(--sign)}
+nav button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--sign);outline-offset:1px}
+main{max-width:1180px;margin:0 auto;padding:16px 20px 48px}
+section[hidden]{display:none}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+aside{position:sticky;top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card>h2,.card>summary{font-size:22px;margin:0 0 10px;font-family:"Barlow Condensed",sans-serif;font-weight:700}
+details.card>summary{cursor:pointer;margin:0}
+details.card[open]>summary{margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 12px}
+label{display:block;font-size:13px;color:var(--mute);font-weight:500}
+input[type=number],input[type=text],input[type=date],select{width:100%;margin-top:3px;padding:8px 10px;font:600 15px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px}
+input::placeholder{color:var(--mute);font-weight:400}
+.chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px;margin-top:22px}
+.chk input{width:18px;height:18px;accent-color:#c99700}
+.hint{font-size:12.5px;color:var(--mute);margin:8px 0 0}
+.auto{font-size:13px;color:var(--mute);margin-top:4px}
+.auto b{color:var(--ink)}
+.btn{font:600 14px Barlow,sans-serif;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--road);color:#fff;border-color:var(--road)}
+.btn.del{color:var(--bad)}
+.line{border:1px solid var(--line);border-radius:10px;margin-bottom:14px;background:var(--card);overflow:hidden}
+.lhead{display:flex;gap:12px;align-items:end;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.lhead .nm{flex:1 1 200px}
+.lbody{padding:12px 16px}
+.tyres{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px}
+.tyres .chk{margin:0}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px 14px;padding:12px 16px;background:var(--field);border-top:1px solid var(--line)}
+.res small{display:block;color:var(--mute);font-size:12.5px}
+.res b{font:700 21px "Barlow Condensed",sans-serif}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.flag{display:block;font-size:13px;color:var(--warn);font-weight:600}
+.bk{padding:0 16px 12px;font-size:13.5px}
+.bk summary{cursor:pointer;color:var(--mute);padding:8px 0}
+.bk table{width:100%;border-collapse:collapse}
+.bk td{padding:3px 0;border-bottom:1px solid var(--line)}
+.bk td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.sum{background:var(--road);color:#f3f5f6;border-radius:10px;padding:18px;position:relative;overflow:hidden}
+.sum::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:repeating-linear-gradient(90deg,var(--sign) 0 26px,transparent 26px 44px)}
+.sum small{color:#b4bec5;font-size:13px}
+.sum .big{font:700 40px/1 "Barlow Condensed",sans-serif;color:var(--sign);margin:4px 0 0}
+.sum .pc{font-size:14px;color:#b4bec5}
+.srow{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #3a434a;font-size:14.5px}
+.srow:last-of-type{border-bottom:0}
+.srow span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+.sum .neg{color:#ff9d94}.sum .pos{color:#7fdca9}
+.warnbox{background:#5a1f1a;color:#ffd2cc;border-radius:6px;padding:8px 10px;margin-top:10px;font-size:13.5px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{color:var(--mute);font-weight:500;font-size:13px}
+.tbl tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.tbl input{margin:0;padding:5px 8px;text-align:right;width:120px}
+.scroll{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:8px}
+.mx{border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+.mx th,.mx td{padding:3px 6px;text-align:center;border:1px solid var(--line);min-width:34px}
+.mx th{background:var(--field);position:sticky;top:0}
+.mx th:first-child{left:0;z-index:2}
+.mx tbody th{position:sticky;left:0;top:auto}
+.mx .hi{background:var(--sign);color:#1d2226;font-weight:700}
+.mx .rh{background:#ffe9a3;color:#1d2226}
+.addrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px}
+.addrow span{font-weight:600;margin-right:4px}
+.escbox{margin-top:12px;padding:12px;border:1px dashed var(--line);border-radius:8px;background:var(--field)}
+.lk{background:transparent;border:0;color:var(--mute);text-decoration:underline;font:500 12.5px Barlow,sans-serif;cursor:pointer;padding:2px 0}
+.sumlist{margin:10px 0 2px;padding:8px 0;border-top:1px solid #3a434a;border-bottom:1px solid #3a434a;font-size:14px}
+.sumlist div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+.sumlist span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+.btnp{font:600 15px Barlow,sans-serif;padding:11px 14px;border-radius:8px;border:0;background:var(--sign);color:#1d2226;cursor:pointer;width:100%;margin-top:14px}
+.btnp.sec{background:transparent;color:#f3f5f6;border:1px solid #6b747b;margin-top:8px}
+.btnp:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:flex;gap:8px;margin-bottom:10px}
+.seg button[aria-pressed=true]{background:var(--road);color:#fff}
+.scn{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:8px}
+.scn>div{flex:1 1 180px}
+.sl{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.orcg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 12px;margin-bottom:10px}
+.orch{font:700 17px "Barlow Condensed",sans-serif;margin:14px 0 6px}
+.hist{width:100%;border-collapse:collapse;font-size:14px}
+.hist th,.hist td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+.hist td.n,.hist th.n{text-align:right;font-variant-numeric:tabular-nums}
+.hist th{color:var(--mute);font-weight:500;font-size:13px}
+.hbar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:10px}
+.hbar .hq{flex:1 1 240px}
+.hscroll{max-height:68vh}
+.hist{min-width:100%;width:max-content;font-size:13.5px}
+.hist th{position:sticky;top:0;background:var(--field);z-index:2;vertical-align:top;min-width:120px;white-space:nowrap}
+.hist th .hl{display:block;cursor:pointer;font-weight:600;color:var(--ink);padding-bottom:3px}
+.hist th input{margin:0;padding:4px 6px;font:500 13px Barlow,sans-serif;width:100%}
+.hist td{white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.hist .hact{position:sticky;left:0;background:var(--card);min-width:200px;z-index:1;box-shadow:1px 0 0 var(--line)}
+.hist th.hact{z-index:3;background:var(--field)}
+.hist tbody tr:hover td{background:var(--field)}
+.hist tbody tr:hover .hact{background:var(--field)}
+@media (max-width:860px){.layout{grid-template-columns:1fr}aside{position:static;order:-1}.sum .big{font-size:36px}}
+
+#mbar{display:none}
+@media (max-width:700px){
+  header{padding:12px 14px 0}header h1{font-size:23px}header p{display:none}
+  nav button{padding:10px 13px;font-size:17px}
+  main{padding:12px 12px 96px}
+  .layout{gap:12px}aside{order:1}
+  .card{padding:12px}.card>h2,.card>summary{font-size:21px}
+  input[type=number],input[type=text],input[type=date],select{font-size:16px;padding:11px 10px;min-height:44px}
+  .btn,.btnp,.lk{min-height:44px}.btn{padding:10px 14px}
+  .chk{margin-top:14px;min-height:36px}.chk input{width:22px;height:22px}
+  .lhead{padding:10px 12px}.lbody{padding:10px 12px}.res{padding:10px 12px}
+  .res b{font-size:20px}
+  .hbar label{flex:1 1 140px}
+  .hallchk{display:none}
+  .hscroll{max-height:none;border:0;border-radius:0;overflow:visible}
+  .layout{grid-template-columns:minmax(0,1fr)}.layout>*{min-width:0}
+  .card{overflow-x:auto}
+  .dsk{display:none}
+  .tbl th,.tbl td{padding:6px 4px}.tbl input{width:92px;padding:8px 6px;min-height:40px}
+  .hist{width:100%;min-width:0}.hist thead{display:none}
+  .hist tbody,.hist tr,.hist td{display:block;width:100%}
+  .hist tr{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:10px;background:var(--card)}
+  .hist td{display:flex;justify-content:space-between;gap:12px;white-space:normal;max-width:none;border-bottom:1px solid var(--line);padding:6px 0;text-align:right}
+  .hist td::before{content:attr(data-l);color:var(--mute);font-size:12.5px;text-align:left;flex:none}
+  .hist td:empty{display:none}
+  .hist td.hact{position:static;box-shadow:none;min-width:0;order:99;border:0;justify-content:flex-start;flex-wrap:wrap;gap:8px;padding-top:10px;background:transparent}
+  .hist td.hact::before{content:none}
+  .hist tbody tr:hover td,.hist tbody tr:hover .hact{background:transparent}
+  body[data-tab=simulador] #mbar{display:flex}
+  body[data-typing] #mbar{display:none}
+  #mbar{position:fixed;left:0;right:0;bottom:0;z-index:20;align-items:center;justify-content:space-between;gap:10px;background:var(--road);color:#f3f5f6;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:3px solid var(--sign);box-shadow:0 -4px 14px rgba(0,0,0,.25)}
+  #mbar small{display:block;color:#b4bec5;font-size:12px;line-height:1.1}
+  #mbar b{font:700 24px/1.1 "Barlow Condensed",sans-serif;color:var(--sign)}
+  #mbar button{font:600 15px Barlow,sans-serif;background:var(--sign);color:#1b1f23;border:0;border-radius:8px;padding:10px 14px;min-height:44px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header><div class="hwrap">
+  <h1>Simulador de cobrança de frete</h1>
+  <p>Baseado na planilha Simulação de Orçamentos. Os cálculos seguem as mesmas fórmulas.</p>
+  <nav id="tabs" role="tablist"></nav>
+</div></header>
+<div id="mbar"><div><small>Valor total da operação</small><b id="mbtot">R$ 0,00</b></div><button type="button" id="mbgo">Resumo e Excel</button></div>
+<main>
+ <section id="tab-simulador">
+  <div class="layout">
+   <div>
+    <details class="card" id="scn"><summary>Cenários</summary>
+      <div class="scn">
+        <div><label>Salvar este cenário como<input type="text" id="scnname" placeholder="Ex.: Cliente X, SC para BA"></label></div>
+        <button class="btn pri" id="scnsave" type="button">Salvar cenário</button>
+      </div>
+      <div id="scnlist"></div>
+      <p class="hint">Os cenários salvos ficam só neste navegador.</p>
+    </details>
+    <div id="idbox"></div>
+    <div id="params"></div>
+    <h2 class="cond" style="font-size:26px;margin:18px 0 8px">Equipamentos e serviços</h2>
+    <div id="orcbox"></div>
+    <div id="lines"></div>
+    <div class="addrow"><span>Adicionar à cotação:</span>
+      <button class="btn pri" type="button" data-add="prancha">Prancha</button>
+      <button class="btn pri" type="button" data-add="carreta">Carreta</button>
+      <button class="btn pri" type="button" data-add="rodotrem">Rodotrem</button>
+      <button class="btn" type="button" data-add="serv">Guindaste ou outro serviço</button></div>
+   </div>
+   <aside><div class="sum" aria-live="polite" id="summary"></div></aside>
+  </div>
+ </section>
+ <section id="tab-custo-km" hidden></section>
+ <section id="tab-historico" hidden></section>
+ <section id="tab-pneus-guindastes" hidden></section>
+ <section id="tab-tabelas" hidden></section>
+</main>
+
+<script>
+const NAMES={"AC": "Acre", "AL": "Alagoas", "AP": "Amapá", "AM": "Amazonas", "BA": "Bahia", "CE": "Ceará", "DF": "Distrito Federal", "ES": "Espírito Santo", "GO": "Goiás", "MA": "Maranhão", "MT": "Mato Grosso", "MS": "Mato Grosso do Sul", "MG": "Minas Gerais", "PA": "Pará", "PB": "Paraíba", "PR": "Paraná", "PE": "Pernambuco", "PI": "Piauí", "RJ": "Rio de Janeiro", "RN": "Rio Grande do Norte", "RS": "Rio Grande do Sul", "RO": "Rondônia", "RR": "Roraima", "SC": "Santa Catarina", "SP": "São Paulo", "SE": "Sergipe", "TO": "Tocantins"};
+const ICMS={"ACAC":17,"ACAL":12,"ACAM":12,"ACAP":12,"ACBA":12,"ACCE":12,"ACDF":12,"ACES":12,"ACGO":12,"ACMA":12,"ACMT":12,"ACMS":12,"ACMG":12,"ACPA":12,"ACPB":12,"ACPR":12,"ACPE":12,"ACPI":12,"ACRN":12,"ACRS":12,"ACRJ":12,"ACRO":12,"ACRR":12,"ACSC":12,"ACSP":12,"ACSE":12,"ACTO":12,"ALAC":12,"ALAL":17,"ALAM":12,"ALAP":12,"ALBA":12,"ALCE":12,"ALDF":12,"ALES":12,"ALGO":12,"ALMA":12,"ALMT":12,"ALMS":12,"ALMG":12,"ALPA":12,"ALPB":12,"ALPR":12,"ALPE":12,"ALPI":12,"ALRN":12,"ALRS":12,"ALRJ":12,"ALRO":12,"ALRR":12,"ALSC":12,"ALSP":12,"ALSE":12,"ALTO":12,"AMAC":12,"AMAL":12,"AMAM":17,"AMAP":12,"AMBA":12,"AMCE":12,"AMDF":12,"AMES":12,"AMGO":12,"AMMA":12,"AMMT":12,"AMMS":12,"AMMG":12,"AMPA":12,"AMPB":12,"AMPR":12,"AMPE":12,"AMPI":12,"AMRN":12,"AMRS":12,"AMRJ":12,"AMRO":12,"AMRR":12,"AMSC":12,"AMSP":12,"AMSE":12,"AMTO":12,"APAC":12,"APAL":12,"APAM":12,"APAP":17,"APBA":12,"APCE":12,"APDF":12,"APES":12,"APGO":12,"APMA":12,"APMT":12,"APMS":12,"APMG":12,"APPA":12,"APPB":12,"APPR":12,"APPE":12,"APPI":12,"APRN":12,"APRS":12,"APRJ":12,"APRO":12,"APRR":12,"APSC":12,"APSP":12,"APSE":12,"APTO":12,"BAAC":12,"BAAL":12,"BAAM":12,"BAAP":12,"BABA":19,"BACE":12,"BADF":12,"BAES":12,"BAGO":12,"BAMA":12,"BAMT":12,"BAMS":12,"BAMG":12,"BAPA":12,"BAPB":12,"BAPR":12,"BAPE":12,"BAPI":12,"BARN":12,"BARS":12,"BARJ":12,"BARO":12,"BARR":12,"BASC":12,"BASP":12,"BASE":12,"BATO":12,"CEAC":12,"CEAL":12,"CEAM":12,"CEAP":12,"CEBA":12,"CECE":18,"CEDF":12,"CEES":12,"CEGO":12,"CEMA":12,"CEMT":12,"CEMS":12,"CEMG":12,"CEPA":12,"CEPB":12,"CEPR":12,"CEPE":12,"CEPI":12,"CERN":12,"CERS":12,"CERJ":12,"CERO":12,"CERR":12,"CESC":12,"CESP":12,"CESE":12,"CETO":12,"DFAC":12,"DFAL":12,"DFAM":12,"DFAP":12,"DFBA":12,"DFCE":12,"DFDF":17,"DFES":12,"DFGO":12,"DFMA":12,"DFMT":12,"DFMS":12,"DFMG":12,"DFPA":12,"DFPB":12,"DFPR":12,"DFPE":12,"DFPI":12,"DFRN":12,"DFRS":12,"DFRJ":12,"DFRO":12,"DFRR":12,"DFSC":12,"DFSP":12,"DFSE":12,"DFTO":12,"ESAC":12,"ESAL":12,"ESAM":12,"ESAP":12,"ESBA":12,"ESCE":12,"ESDF":12,"ESES":17,"ESGO":12,"ESMA":12,"ESMT":12,"ESMS":12,"ESMG":12,"ESPA":12,"ESPB":12,"ESPR":12,"ESPE":12,"ESPI":12,"ESRN":12,"ESRS":12,"ESRJ":12,"ESRO":12,"ESRR":12,"ESSC":12,"ESSP":12,"ESSE":12,"ESTO":12,"GOAC":12,"GOAL":12,"GOAM":12,"GOAP":12,"GOBA":12,"GOCE":12,"GODF":12,"GOES":12,"GOGO":17,"GOMA":12,"GOMT":12,"GOMS":12,"GOMG":12,"GOPA":12,"GOPB":12,"GOPR":12,"GOPE":12,"GOPI":12,"GORN":12,"GORS":12,"GORJ":12,"GORO":12,"GORR":12,"GOSC":12,"GOSP":12,"GOSE":12,"GOTO":12,"MAAC":12,"MAAL":12,"MAAM":12,"MAAP":12,"MABA":12,"MACE":12,"MADF":12,"MAES":12,"MAGO":12,"MAMA":17,"MAMT":12,"MAMS":12,"MAMG":12,"MAPA":12,"MAPB":12,"MAPR":12,"MAPE":12,"MAPI":12,"MARN":12,"MARS":12,"MARJ":12,"MARO":12,"MARR":12,"MASC":12,"MASP":12,"MASE":12,"MATO":12,"MTAC":12,"MTAL":12,"MTAM":12,"MTAP":12,"MTBA":12,"MTCE":12,"MTDF":12,"MTES":12,"MTGO":12,"MTMA":12,"MTMT":17,"MTMS":12,"MTMG":12,"MTPA":12,"MTPB":12,"MTPR":12,"MTPE":12,"MTPI":12,"MTRN":12,"MTRS":12,"MTRJ":12,"MTRO":12,"MTRR":12,"MTSC":12,"MTSP":12,"MTSE":12,"MTTO":12,"MSAC":12,"MSAL":12,"MSAM":12,"MSAP":12,"MSBA":12,"MSCE":12,"MSDF":12,"MSES":12,"MSGO":12,"MSMA":12,"MSMT":12,"MSMS":17,"MSMG":12,"MSPA":12,"MSPB":12,"MSPR":12,"MSPE":12,"MSPI":12,"MSRN":12,"MSRS":12,"MSRJ":12,"MSRO":12,"MSRR":12,"MSSC":12,"MSSP":12,"MSSE":12,"MSTO":12,"MGAC":7,"MGAL":7,"MGAM":7,"MGAP":7,"MGBA":7,"MGCE":7,"MGDF":7,"MGES":7,"MGGO":7,"MGMA":7,"MGMT":7,"MGMS":7,"MGMG":12,"MGPA":7,"MGPB":7,"MGPR":12,"MGPE":7,"MGPI":7,"MGRN":7,"MGRS":12,"MGRJ":12,"MGRO":7,"MGRR":7,"MGSC":12,"MGSP":12,"MGSE":7,"MGTO":7,"PAAC":12,"PAAL":12,"PAAM":12,"PAAP":12,"PABA":12,"PACE":12,"PADF":12,"PAES":12,"PAGO":12,"PAMA":12,"PAMT":12,"PAMS":12,"PAMG":12,"PAPA":17,"PAPB":12,"PAPR":12,"PAPE":12,"PAPI":12,"PARN":12,"PARS":12,"PARJ":12,"PARO":12,"PARR":12,"PASC":12,"PASP":12,"PASE":12,"PATO":12,"PBAC":12,"PBAL":12,"PBAM":12,"PBAP":12,"PBBA":12,"PBCE":12,"PBDF":12,"PBES":12,"PBGO":12,"PBMA":12,"PBMT":12,"PBMS":12,"PBMG":12,"PBPA":12,"PBPB":17,"PBPR":12,"PBPE":12,"PBPI":12,"PBRN":12,"PBRS":12,"PBRJ":12,"PBRO":12,"PBRR":12,"PBSC":12,"PBSP":12,"PBSE":12,"PBTO":12,"PRAC":7,"PRAL":7,"PRAM":7,"PRAP":7,"PRBA":7,"PRCE":7,"PRDF":7,"PRES":7,"PRGO":7,"PRMA":7,"PRMT":7,"PRMS":7,"PRMG":12,"PRPA":7,"PRPB":7,"PRPR":12,"PRPE":7,"PRPI":7,"PRRN":7,"PRRS":12,"PRRJ":12,"PRRO":7,"PRRR":7,"PRSC":12,"PRSP":12,"PRSE":7,"PRTO":7,"PEAC":12,"PEAL":12,"PEAM":12,"PEAP":12,"PEBA":12,"PECE":12,"PEDF":12,"PEES":12,"PEGO":12,"PEMA":12,"PEMT":12,"PEMS":12,"PEMG":12,"PEPA":12,"PEPB":12,"PEPR":12,"PEPE":17,"PEPI":12,"PERN":12,"PERS":12,"PERJ":12,"PERO":12,"PERR":12,"PESC":12,"PESP":12,"PESE":12,"PETO":12,"PIAC":12,"PIAL":12,"PIAM":12,"PIAP":12,"PIBA":12,"PICE":12,"PIDF":12,"PIES":12,"PIGO":12,"PIMA":12,"PIMT":12,"PIMS":12,"PIMG":12,"PIPA":12,"PIPB":12,"PIPR":12,"PIPE":12,"PIPI":18,"PIRN":12,"PIRS":12,"PIRJ":12,"PIRO":12,"PIRR":12,"PISC":12,"PISP":12,"PISE":12,"PITO":12,"RNAC":12,"RNAL":12,"RNAM":12,"RNAP":12,"RNBA":12,"RNCE":12,"RNDF":12,"RNES":12,"RNGO":12,"RNMA":12,"RNMT":12,"RNMS":12,"RNMG":12,"RNPA":12,"RNPB":12,"RNPR":12,"RNPE":12,"RNPI":12,"RNRN":17,"RNRS":12,"RNRJ":12,"RNRO":12,"RNRR":12,"RNSC":12,"RNSP":12,"RNSE":12,"RNTO":12,"RSAC":7,"RSAL":7,"RSAM":7,"RSAP":7,"RSBA":7,"RSCE":7,"RSDF":7,"RSES":7,"RSGO":7,"RSMA":7,"RSMT":7,"RSMS":7,"RSMG":12,"RSPA":7,"RSPB":7,"RSPR":12,"RSPE":7,"RSPI":7,"RSRN":7,"RSRS":17,"RSRJ":12,"RSRO":7,"RSRR":7,"RSSC":12,"RSSP":12,"RSSE":7,"RSTO":7,"RJAC":7,"RJAL":7,"RJAM":7,"RJAP":7,"RJBA":7,"RJCE":7,"RJDF":7,"RJES":7,"RJGO":7,"RJMA":7,"RJMT":7,"RJMS":7,"RJMG":12,"RJPA":7,"RJPB":7,"RJPR":12,"RJPE":7,"RJPI":7,"RJRN":7,"RJRS":12,"RJRJ":19,"RJRO":7,"RJRR":7,"RJSC":12,"RJSP":12,"RJSE":7,"RJTO":7,"ROAC":12,"ROAL":12,"ROAM":12,"ROAP":12,"ROBA":12,"ROCE":12,"RODF":12,"ROES":12,"ROGO":12,"ROMA":12,"ROMT":12,"ROMS":12,"ROMG":12,"ROPA":12,"ROPB":12,"ROPR":12,"ROPE":12,"ROPI":12,"RORN":12,"RORS":12,"RORJ":12,"RORO":17,"RORR":12,"ROSC":12,"ROSP":12,"ROSE":12,"ROTO":12,"RRAC":12,"RRAL":12,"RRAM":12,"RRAP":12,"RRBA":12,"RRCE":12,"RRDF":12,"RRES":12,"RRGO":12,"RRMA":12,"RRMT":12,"RRMS":12,"RRMG":12,"RRPA":12,"RRPB":12,"RRPR":12,"RRPE":12,"RRPI":12,"RRRN":12,"RRRS":12,"RRRJ":12,"RRRO":12,"RRRR":17,"RRSC":12,"RRSP":12,"RRSE":12,"RRTO":12,"SCAC":7,"SCAL":7,"SCAM":7,"SCAP":7,"SCBA":7,"SCCE":7,"SCDF":7,"SCES":7,"SCGO":7,"SCMA":7,"SCMT":7,"SCMS":7,"SCMG":12,"SCPA":7,"SCPB":7,"SCPR":12,"SCPE":7,"SCPI":7,"SCRN":7,"SCRS":12,"SCRJ":12,"SCRO":7,"SCRR":7,"SCSC":17,"SCSP":12,"SCSE":7,"SCTO":7,"SPAC":7,"SPAL":7,"SPAM":7,"SPAP":7,"SPBA":7,"SPCE":7,"SPDF":7,"SPES":7,"SPGO":7,"SPMA":7,"SPMT":7,"SPMS":7,"SPMG":12,"SPPA":7,"SPPB":7,"SPPR":12,"SPPE":7,"SPPI":7,"SPRN":7,"SPRS":12,"SPRJ":12,"SPRO":7,"SPRR":7,"SPSC":12,"SPSP":12,"SPSE":7,"SPTO":7,"SEAC":12,"SEAL":12,"SEAM":12,"SEAP":12,"SEBA":12,"SECE":12,"SEDF":12,"SEES":12,"SEGO":12,"SEMA":12,"SEMT":12,"SEMS":12,"SEMG":12,"SEPA":12,"SEPB":12,"SEPR":12,"SEPE":12,"SEPI":12,"SERN":12,"SERS":12,"SERJ":12,"SERO":12,"SERR":12,"SESC":12,"SESP":12,"SESE":17,"SETO":12,"TOAC":12,"TOAL":12,"TOAM":12,"TOAP":12,"TOBA":12,"TOCE":12,"TODF":12,"TOES":12,"TOGO":12,"TOMA":12,"TOMT":12,"TOMS":12,"TOMG":12,"TOPA":12,"TOPB":12,"TOPR":12,"TOPE":12,"TOPI":12,"TORN":12,"TORS":12,"TORJ":12,"TORO":12,"TORR":12,"TOSC":12,"TOSP":12,"TOSE":12,"TOTO":17};
+const SEG={"ACAC":0.04,"ALAC":0.3,"APAC":0.26,"AMAC":0.09,"BAAC":0.3,"CEAC":0.28,"DFAC":0.18,"ESAC":0.26,"GOAC":0.18,"MAAC":0.28,"MTAC":0.12,"MSAC":0.16,"MGAC":0.22,"PAAC":0.24,"PBAC":0.3,"PRAC":0.24,"PEAC":0.3,"PIAC":0.26,"RJAC":0.26,"RNAC":0.3,"RSAC":0.28,"ROAC":0.05,"RRAC":0.14,"SCAC":0.26,"SPAC":0.24,"SEAC":0.3,"TOAC":0.23,"ACAL":0.3,"ALAL":0.04,"APAL":0.16,"AMAL":0.3,"BAAL":0.06,"CEAL":0.07,"DFAL":0.14,"ESAL":0.11,"GOAL":0.14,"MAAL":0.1,"MTAL":0.2,"MSAL":0.22,"MGAL":0.11,"PAAL":0.14,"PBAL":0.05,"PRAL":0.18,"PEAL":0.05,"PIAL":0.08,"RJAL":0.14,"RNAL":0.05,"RSAL":0.22,"ROAL":0.26,"RRAL":0.32,"SCAL":0.2,"SPAL":0.16,"SEAL":0.05,"TOAL":0.12,"ACAP":0.26,"ALAP":0.16,"APAP":0.08,"AMAP":0.26,"BAAP":0.16,"CEAP":0.11,"DFAP":0.14,"ESAP":0.22,"GOAP":0.14,"MAAP":0.09,"MTAP":0.2,"MSAP":0.26,"MGAP":0.2,"PAAP":0.09,"PBAP":0.16,"PRAP":0.22,"PEAP":0.16,"PIAP":0.09,"RJAP":0.22,"RNAP":0.16,"RSAP":0.28,"ROAP":0.22,"RRAP":0.3,"SCAP":0.24,"SPAP":0.2,"SEAP":0.16,"TOAP":0.13,"ACAM":0.09,"ALAM":0.3,"APAM":0.26,"AMAM":0.08,"BAAM":0.3,"CEAM":0.28,"DFAM":0.2,"ESAM":0.28,"GOAM":0.2,"MAAM":0.28,"MTAM":0.18,"MSAM":0.2,"MGAM":0.24,"PAAM":0.24,"PBAM":0.3,"PRAM":0.26,"PEAM":0.3,"PIAM":0.24,"RJAM":0.28,"RNAM":0.3,"RSAM":0.3,"ROAM":0.09,"RRAM":0.09,"SCAM":0.28,"SPAM":0.26,"SEAM":0.32,"TOAM":0.2,"ACBA":0.3,"ALBA":0.06,"APBA":0.16,"AMBA":0.3,"BABA":0.05,"CEBA":0.08,"DFBA":0.14,"ESBA":0.08,"GOBA":0.14,"MABA":0.1,"MTBA":0.16,"MSBA":0.18,"MGBA":0.09,"PABA":0.12,"PBBA":0.07,"PRBA":0.14,"PEBA":0.06,"PIBA":0.08,"RJBA":0.1,"RNBA":0.08,"RSBA":0.18,"ROBA":0.26,"RRBA":0.32,"SCBA":0.16,"SPBA":0.12,"SEBA":0.06,"TOBA":0.11,"ACCE":0.28,"ALCE":0.07,"APCE":0.11,"AMCE":0.28,"BACE":0.08,"CECE":0.04,"DFCE":0.18,"ESCE":0.14,"GOCE":0.18,"MACE":0.07,"MTCE":0.24,"MSCE":0.24,"MGCE":0.16,"PACE":0.1,"PBCE":0.05,"PRCE":0.22,"PECE":0.06,"PICE":0.07,"RJCE":0.18,"RNCE":0.05,"RSCE":0.26,"ROCE":0.26,"RRCE":0.32,"SCCE":0.24,"SPCE":0.2,"SECE":0.08,"TOCE":0.13,"ACDF":0.18,"ALDF":0.14,"APDF":0.14,"AMDF":0.2,"BADF":0.14,"CEDF":0.18,"DFDF":0.03,"ESDF":0.09,"GODF":0.05,"MADF":0.16,"MTDF":0.07,"MSDF":0.08,"MGDF":0.06,"PADF":0.12,"PBDF":0.16,"PRDF":0.09,"PEDF":0.16,"PIDF":0.18,"RJDF":0.09,"RNDF":0.18,"RSDF":0.11,"RODF":0.14,"RRDF":0.256,"SCDF":0.09,"SPDF":0.06,"SEDF":0.12,"TODF":0.07,"ACES":0.26,"ALES":0.11,"APES":0.22,"AMES":0.28,"BAES":0.08,"CEES":0.14,"DFES":0.09,"ESES":0.03,"GOES":0.09,"MAES":0.16,"MTES":0.14,"MSES":0.12,"MGES":0.05,"PAES":0.2,"PBES":0.12,"PRES":0.09,"PEES":0.12,"PIES":0.14,"RJES":0.04,"RNES":0.14,"RSES":0.12,"ROES":0.22,"RRES":0.32,"SCES":0.1,"SPES":0.07,"SEES":0.09,"TOES":0.14,"ACGO":0.18,"ALGO":0.14,"APGO":0.14,"AMGO":0.2,"BAGO":0.14,"CEGO":0.18,"DFGO":0.05,"ESGO":0.09,"GOGO":0.05,"MAGO":0.16,"MTGO":0.07,"MSGO":0.08,"MGGO":0.06,"PAGO":0.12,"PBGO":0.16,"PRGO":0.09,"PEGO":0.16,"PIGO":0.18,"RJGO":0.09,"RNGO":0.18,"RSGO":0.11,"ROGO":0.14,"RRGO":0.26,"SCGO":0.09,"SPGO":0.06,"SEGO":0.12,"TOGO":0.08,"ACMA":0.28,"ALMA":0.1,"APMA":0.09,"AMMA":0.28,"BAMA":0.1,"CEMA":0.07,"DFMA":0.16,"ESMA":0.16,"GOMA":0.16,"MAMA":0.06,"MTMA":0.2,"MSMA":0.24,"MGMA":0.16,"PAMA":0.09,"PBMA":0.11,"PRMA":0.24,"PEMA":0.1,"PIMA":0.07,"RJMA":0.2,"RNMA":0.1,"RSMA":0.28,"ROMA":0.24,"RRMA":0.32,"SCMA":0.26,"SPMA":0.2,"SEMA":0.11,"TOMA":0.11,"ACMT":0.12,"ALMT":0.2,"APMT":0.2,"AMMT":0.18,"BAMT":0.16,"CEMT":0.24,"DFMT":0.07,"ESMT":0.14,"GOMT":0.07,"MAMT":0.2,"MTMT":0.06,"MSMT":0.07,"MGMT":0.1,"PAMT":0.14,"PBMT":0.22,"PRMT":0.11,"PEMT":0.22,"PIMT":0.18,"RJMT":0.14,"RNMT":0.24,"RSMT":0.16,"ROMT":0.09,"RRMT":0.24,"SCMT":0.12,"SPMT":0.11,"SEMT":0.18,"TOMT":0.1,"ACMS":0.16,"ALMS":0.22,"APMS":0.26,"AMMS":0.2,"BAMS":0.18,"CEMS":0.24,"DFMS":0.08,"ESMS":0.12,"GOMS":0.08,"MAMS":0.24,"MTMS":0.07,"MSMS":0.05,"MGMS":0.09,"PAMS":0.18,"PBMS":0.24,"PRMS":0.07,"PEMS":0.24,"PIMS":0.2,"RJMS":0.09,"RNMS":0.26,"RSMS":0.11,"ROMS":0.14,"RRMS":0.26,"SCMS":0.09,"SPMS":0.07,"SEMS":0.2,"TOMS":0.14,"ACMG":0.22,"ALMG":0.11,"APMG":0.2,"AMMG":0.24,"BAMG":0.09,"CEMG":0.16,"DFMG":0.06,"ESMG":0.05,"GOMG":0.06,"MAMG":0.16,"MTMG":0.1,"MSMG":0.09,"MGMG":0.04,"PAMG":0.18,"PBMG":0.14,"PRMG":0.07,"PEMG":0.14,"PIMG":0.14,"RJMG":0.05,"RNMG":0.14,"RSMG":0.1,"ROMG":0.2,"RRMG":0.3,"SCMG":0.08,"SPMG":0.05,"SEMG":0.1,"TOMG":0.13,"ACPA":0.24,"ALPA":0.14,"APPA":0.09,"AMPA":0.24,"BAPA":0.12,"CEPA":0.1,"DFPA":0.12,"ESPA":0.2,"GOPA":0.12,"MAPA":0.09,"MTPA":0.14,"MSPA":0.18,"MGPA":0.18,"PAPA":0.08,"PBPA":0.14,"PRPA":0.2,"PEPA":0.12,"PIPA":0.09,"RJPA":0.2,"RNPA":0.12,"RSPA":0.26,"ROPA":0.2,"RRPA":0.28,"SCPA":0.22,"SPPA":0.18,"SEPA":0.14,"TOPA":0.12,"ACPB":0.3,"ALPB":0.05,"APPB":0.16,"AMPB":0.3,"BAPB":0.07,"CEPB":0.05,"DFPB":0.16,"ESPB":0.12,"GOPB":0.16,"MAPB":0.11,"MTPB":0.22,"MSPB":0.24,"MGPB":0.14,"PAPB":0.14,"PBPB":0.04,"PRPB":0.2,"PEPB":0.05,"PIPB":0.08,"RJPB":0.16,"RNPB":0.05,"RSPB":0.24,"ROPB":0.28,"RRPB":0.32,"SCPB":0.22,"SPPB":0.18,"SEPB":0.05,"TOPB":0.13,"ACPR":0.24,"ALPR":0.18,"APPR":0.22,"AMPR":0.26,"BAPR":0.14,"CEPR":0.22,"DFPR":0.09,"ESPR":0.09,"GOPR":0.09,"MAPR":0.24,"MTPR":0.11,"MSPR":0.07,"MGPR":0.07,"PAPR":0.2,"PBPR":0.2,"PRPR":0.03,"PEPR":0.2,"PIPR":0.2,"RJPR":0.06,"RNPR":0.22,"RSPR":0.06,"ROPR":0.2,"RRPR":0.3,"SCPR":0.04,"SPPR":0.04,"SEPR":0.16,"TOPR":0.18,"ACPE":0.3,"ALPE":0.05,"APPE":0.16,"AMPE":0.3,"BAPE":0.06,"CEPE":0.06,"DFPE":0.16,"ESPE":0.12,"GOPE":0.16,"MAPE":0.1,"MTPE":0.22,"MSPE":0.24,"MGPE":0.14,"PAPE":0.12,"PBPE":0.05,"PRPE":0.2,"PEPE":0.04,"PIPE":0.08,"RJPE":0.16,"RNPE":0.05,"RSPE":0.24,"ROPE":0.26,"RRPE":0.32,"SCPE":0.24,"SPPE":0.16,"SEPE":0.05,"TOPE":0.12,"ACPI":0.26,"ALPI":0.08,"APPI":0.09,"AMPI":0.24,"BAPI":0.08,"CEPI":0.07,"DFPI":0.18,"ESPI":0.14,"GOPI":0.18,"MAPI":0.07,"MTPI":0.18,"MSPI":0.2,"MGPI":0.14,"PAPI":0.09,"PBPI":0.08,"PRPI":0.2,"PEPI":0.08,"PIPI":0.06,"RJPI":0.16,"RNPI":0.08,"RSPI":0.24,"ROPI":0.22,"RRPI":0.3,"SCPI":0.22,"SPPI":0.18,"SEPI":0.09,"TOPI":0.1,"ACRJ":0.26,"ALRJ":0.14,"APRJ":0.22,"AMRJ":0.28,"BARJ":0.1,"CERJ":0.18,"DFRJ":0.09,"ESRJ":0.04,"GORJ":0.09,"MARJ":0.2,"MTRJ":0.14,"MSRJ":0.09,"MGRJ":0.05,"PARJ":0.2,"PBRJ":0.16,"PRRJ":0.06,"PERJ":0.16,"PIRJ":0.16,"RJRJ":0.02,"RNRJ":0.18,"RSRJ":0.1,"RORJ":0.22,"RRRJ":0.32,"SCRJ":0.08,"SPRJ":0.04,"SERJ":0.12,"TORJ":0.14,"ACRN":0.3,"ALRN":0.05,"APRN":0.16,"AMRN":0.3,"BARN":0.08,"CERN":0.05,"DFRN":0.18,"ESRN":0.14,"GORN":0.18,"MARN":0.1,"MTRN":0.24,"MSRN":0.26,"MGRN":0.14,"PARN":0.12,"PBRN":0.05,"PRRN":0.22,"PERN":0.05,"PIRN":0.08,"RJRN":0.18,"RNRN":0.04,"RSRN":0.26,"RORN":0.28,"RRRN":0.32,"SCRN":0.24,"SPRN":0.18,"SERN":0.06,"TORN":0.13,"ACRS":0.28,"ALRS":0.22,"APRS":0.28,"AMRS":0.3,"BARS":0.18,"CERS":0.26,"DFRS":0.11,"ESRS":0.123,"GORS":0.11,"MARS":0.28,"MTRS":0.16,"MSRS":0.11,"MGRS":0.1,"PARS":0.26,"PBRS":0.24,"PRRS":0.06,"PERS":0.24,"PIRS":0.24,"RJRS":0.1,"RNRS":0.26,"RSRS":0.03,"RORS":0.24,"RRRS":0.32,"SCRS":0.04,"SPRS":0.07,"SERS":0.2,"TORS":0.2,"ACRO":0.05,"ALRO":0.26,"APRO":0.22,"AMRO":0.09,"BARO":0.26,"CERO":0.26,"DFRO":0.14,"ESRO":0.22,"GORO":0.14,"MARO":0.24,"MTRO":0.09,"MSRO":0.14,"MGRO":0.2,"PARO":0.2,"PBRO":0.28,"PRRO":0.2,"PERO":0.26,"PIRO":0.22,"RJRO":0.22,"RNRO":0.28,"RSRO":0.24,"RORO":0.04,"RRRO":0.1,"SCRO":0.22,"SPRO":0.2,"SERO":0.28,"TORO":0.2,"ACRR":0.14,"ALRR":0.32,"APRR":0.3,"AMRR":0.09,"BARR":0.32,"CERR":0.32,"DFRR":0.26,"ESRR":0.32,"GORR":0.26,"MARR":0.32,"MTRR":0.24,"MSRR":0.26,"MGRR":0.3,"PARR":0.28,"PBRR":0.32,"PRRR":0.3,"PERR":0.32,"PIRR":0.3,"RJRR":0.32,"RNRR":0.32,"RSRR":0.32,"RORR":0.1,"RRRR":0.08,"SCRR":0.32,"SPRR":0.3,"SERR":0.32,"TORR":0.24,"ACSC":0.26,"ALSC":0.2,"APSC":0.24,"AMSC":0.28,"BASC":0.16,"CESC":0.24,"DFSC":0.09,"ESSC":0.1,"GOSC":0.09,"MASC":0.26,"MTSC":0.12,"MSSC":0.09,"MGSC":0.08,"PASC":0.22,"PBSC":0.22,"PRSC":0.04,"PESC":0.24,"PISC":0.22,"RJSC":0.08,"RNSC":0.24,"RSSC":0.04,"ROSC":0.22,"RRSC":0.32,"SCSC":0.03,"SPSC":0.05,"SESC":0.18,"TOSC":0.18,"ACSP":0.24,"ALSP":0.16,"APSP":0.2,"AMSP":0.26,"BASP":0.12,"CESP":0.2,"DFSP":0.06,"ESSP":0.07,"GOSP":0.06,"MASP":0.2,"MTSP":0.11,"MSSP":0.07,"MGSP":0.05,"PASP":0.18,"PBSP":0.18,"PRSP":0.04,"PESP":0.16,"PISP":0.18,"RJSP":0.04,"RNSP":0.18,"RSSP":0.07,"ROSP":0.2,"RRSP":0.3,"SCSP":0.05,"SPSP":0.02,"SESP":0.14,"TOSP":0.14,"ACSE":0.3,"ALSE":0.05,"APSE":0.16,"AMSE":0.32,"BASE":0.06,"CESE":0.08,"DFSE":0.12,"ESSE":0.09,"GOSE":0.12,"MASE":0.11,"MTSE":0.18,"MSSE":0.2,"MGSE":0.1,"PASE":0.14,"PBSE":0.05,"PRSE":0.16,"PESE":0.05,"PISE":0.09,"RJSE":0.12,"RNSE":0.06,"RSSE":0.2,"ROSE":0.28,"RRSE":0.32,"SCSE":0.18,"SPSE":0.14,"SESE":0.04,"TOSE":0.11,"ACTO":0.23,"ALTO":0.12,"APTO":0.13,"AMTO":0.2,"BATO":0.11,"CETO":0.13,"DFTO":0.07,"ESTO":0.14,"GOTO":0.08,"MATO":0.11,"MTTO":0.1,"MSTO":0.14,"MGTO":0.13,"PATO":0.12,"PBTO":0.13,"PRTO":0.18,"PETO":0.12,"PITO":0.1,"RJTO":0.14,"RNTO":0.13,"RSTO":0.2,"ROTO":0.2,"RRTO":0.24,"SCTO":0.18,"SPTO":0.14,"SETO":0.11,"TOTO":0.06};
+const EX={"ex1":{"P":{"o":"SC","d":"RS","kmIda":700,"kmVolta":700,"pedagio":1,"diesel":7,"diaria":150,"salario":9000,"arlaPreco":3,"arlaCons":0.04,"rcdc":0.0001,"rcv":25,"fluvial":0,"icmsOn":true,"comissao":0,"cbs":0.105,"marg":0.03,"cssl":0.12,"csslPres":0.09,"ir":0.12,"irPres":0.15,"adm":0.2,"lucro":0.1,"rctrOv":null,"icmsOv":null},"lines":[{"nome":"Prancha","dias":14,"eixos":7,"volta":true,"pneus":[true,false,true,false,false],"kmlIda":1.7,"kmlVolta":2,"nf":1500000,"outros":500,"qtd":4,"frete":31500,"servico":false},{"nome":"Normal","dias":3,"eixos":6,"volta":true,"pneus":[true,true,false,false,false],"kmlIda":2.1,"kmlVolta":0,"nf":500000,"outros":0,"qtd":13,"frete":12500,"servico":false},{"nome":"ESCOLTA","dias":0,"eixos":0,"volta":false,"pneus":[false,false,false,false,false],"kmlIda":0,"kmlVolta":0,"nf":0,"outros":3500,"qtd":6,"frete":7000,"servico":true},{"nome":"GUINDASTE","dias":0,"eixos":0,"volta":false,"pneus":[false,false,false,false,false],"kmlIda":0,"kmlVolta":0,"nf":0,"outros":110000,"qtd":1,"frete":175000,"servico":true}]},"ex2":{"P":{"o":"SC","d":"MT","kmIda":2500,"kmVolta":2500,"pedagio":253.8,"diesel":7.5,"diaria":150,"salario":9000,"arlaPreco":3,"arlaCons":0.04,"rcdc":0.0001,"rcv":25,"fluvial":0,"icmsOn":true,"comissao":0,"cbs":0.113,"marg":0.03,"cssl":0.12,"csslPres":0.09,"ir":0.12,"irPres":0.15,"adm":0.2,"lucro":0.1,"rctrOv":null,"icmsOv":null},"lines":[{"nome":"Pranchas","dias":20,"eixos":7,"volta":true,"pneus":[true,false,true,false,false],"kmlIda":1.7,"kmlVolta":2.1,"nf":1,"outros":500,"qtd":5,"frete":75000,"servico":false},{"nome":"Extensiva","dias":10,"eixos":6,"volta":true,"pneus":[true,true,false,false,false],"kmlIda":2.1,"kmlVolta":2.3,"nf":0,"outros":500,"qtd":1,"frete":65000,"servico":false},{"nome":"ESCOLTA","dias":0,"eixos":0,"volta":false,"pneus":[false,false,false,false,false],"kmlIda":0,"kmlVolta":0,"nf":0,"outros":11000,"qtd":9,"frete":15000,"servico":true}]}};
+const UFS=Object.keys(NAMES).sort();
+const CLS=['Cavalo 6x4','Carreta 3 eixos','Carreta 4 eixos','Dolly 2 eixos','Rodotrem 6 eixos'];
+const TYR=['Cavalo','Carreta 3e','Carreta 4e','Dolly','Rodotrem'];
+const brl=v=>(isFinite(v)?v:0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const brl4=v=>(isFinite(v)?v:0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:4,maximumFractionDigits:4});
+const pc=(v,d=1)=>(isFinite(v)?v*100:0).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
+const nf=(v,d=0)=>(isFinite(v)?v:0).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function defaults(){
+  return {
+    P:Object.assign({rctrOv:null,icmsOv:null},JSON.parse(JSON.stringify(EX.ex1.P)),{kmIda:0,kmVolta:0,pedagio:0}),
+    lines:[],
+    pneus:{preco:2000,km:70000,qtd:[10,12,16,8,24]},
+    gui:{a:{mob:0,dia:0,dias:0},b:{mob:0,dia:0,dias:0},seguro:0,outros:0},
+    ckr:{veiculo:800000,anos:5,residual:.5,kmMes:10000,comb:6,cons:2,precoPneu:25000,vidaPneu:100000,
+      ipva:10000,seguros:35000,salario:5000,encargos:.6,comissao:0,pedagioMes:0,oficina:5000,aet:0,lavacao:4500,lubrif:30000,diversos:0,
+      finMes:.0005,lucro:0}
+  };
+}
+function fromExample(k){
+  const e=EX[k],S=defaults();
+  S.P=Object.assign({rctrOv:null,icmsOv:null},JSON.parse(JSON.stringify(e.P)));
+  S.lines=JSON.parse(JSON.stringify(e.lines));
+  return norm(S);
+}
+const ESC0=()=>({on:false,custo:3500,qtd:null,frete:null,obs:''});
+const ORC0=()=>({num:'',data:'',origem:'',destino:'',contato:'',tel:'',email:'',loc:'',objeto:'',desc:['','','','','','',''],obsTotal:'Todo o Transporte.',
+  cond:{icms:'Conforme Legislação. (Incluso)',seguro:'Incluso seguro RCTR-C, RC-DC e RC-V.',ped:'Incluso.',aut:'Incluso.',pag:'21 dias do carregamento.',
+  carga:'O contratante se responsabilizada pelas operações de carga e descarga.',validade:'60 dias.',prog:'10 a 15 dias de antecedência.',
+  estadias:'R$ 2.000,00 após 24hs aguardando carga ou descarga.',transit:''}});
+function norm(x){x.cliente=x.cliente||'';
+  const o0=ORC0();x.orc=Object.assign(o0,x.orc||{});x.orc.cond=Object.assign(ORC0().cond,x.orc.cond||{});
+  const d=Array.isArray(x.orc.desc)?x.orc.desc.slice(0,7):[];while(d.length<7)d.push('');x.orc.desc=d;
+  (x.lines||[]).forEach(L=>{L.esc=Object.assign(ESC0(),L.esc||{});L.obs=L.obs||'';L.com=+L.com||0});return x}
+let S=norm(defaults());
+
+/* ---------- cálculo (mesmas fórmulas da planilha) ---------- */
+function calc(S){
+  const P=S.P,R={};
+  const icmsTab=(ICMS[P.o+P.d]??0)/100;
+  R.icmsTab=icmsTab;
+  R.icmsRate=P.icmsOv!=null?P.icmsOv:icmsTab;
+  const rctrTab=(SEG[P.o+P.d]??0)/100;
+  R.rctrTab=rctrTab;
+  R.rctr=P.rctrOv!=null?P.rctrOv:rctrTab;
+  const D9=P.icmsOn?R.icmsRate:0, D13=P.cssl*P.csslPres, D14=P.ir*P.irPres;
+  R.D8=D9+P.comissao+P.cbs+P.marg+D13+D14;   // impostos
+  R.D7=1-R.D8;
+  R.D18=R.D8+P.adm+P.lucro;
+  const pneuMil=S.pneus.km?S.pneus.preco/S.pneus.km*1000:0;
+  R.cls=S.pneus.qtd.map(q=>q*pneuMil);
+  R.pneuMil=pneuMil;
+  const AW=P.kmIda+P.kmVolta;
+  R.lines=S.lines.map(L=>{
+    const o={};
+    o.dias=P.diaria*L.dias;
+    o.sal=P.salario/30*L.dias;
+    o.ped=L.volta?L.eixos*P.pedagio*2:L.eixos*P.pedagio;
+    o.pneus=L.pneus.reduce((a,f,i)=>a+(f?R.cls[i]/1000*AW:0),0);
+    o.dieIda=L.kmlIda?(P.kmIda/L.kmlIda)*P.diesel:0;
+    o.dieVolta=L.kmlVolta?(P.kmVolta/L.kmlVolta)*P.diesel:0;
+    const litros=(L.kmlIda?P.kmIda/L.kmlIda:0)+(L.kmlVolta?P.kmVolta/L.kmlVolta:0);
+    o.litros=litros;
+    o.arla=litros*P.arlaCons*P.arlaPreco;
+    const d8=R.D8+(L.com||0),d7=1-d8,d18=d8+P.adm+P.lucro;   // impostos desta linha = globais + comissão do item
+    o.d8=d8;
+    const AS=L.nf*(R.rctr+P.rcdc+P.fluvial);
+    const AT=L.nf&&d7?(AS/d7)/L.nf:0;
+    o.seguro=L.nf*AT;
+    o.outros=L.outros;
+    o.custo=o.dias+o.sal+o.ped+o.pneus+o.dieIda+o.dieVolta+o.arla+o.seguro+o.outros; // AA
+    const div=1-(L.servico?d8:d18);
+    o.sug=div>0?o.custo/div:0;                       // AB
+    o.total=L.qtd*L.frete;                           // AF
+    o.imp=o.total*d8;                                // AH
+    o.custoTot=o.custo*L.qtd;                        // BC
+    o.res=o.total-o.custoTot-o.imp;                  // AI
+    o.resPct=o.total?o.res/o.total:0;
+    o.adm=L.servico?0:o.total*P.adm;                 // AK
+    o.liq=o.res-o.adm;                               // AL
+    o.liqPct=o.total?o.liq/o.total:0;
+    o.diesel=(o.dieIda+o.dieVolta)*L.qtd;            // BD
+    o.rcv=L.nf?P.rcv:0;
+    // escolta do pacote: serviço cobrado à parte, com impostos e sem despesa adm. e lucro (como a linha ESCOLTA da planilha)
+    o.esc=null;
+    if(L.esc&&L.esc.on&&!L.servico){
+      const q=L.esc.qtd??L.qtd,sug=d8<1?L.esc.custo/(1-d8):0,fr=L.esc.frete??Math.round(sug);
+      const total=q*fr,imp=total*d8,custoTot=q*L.esc.custo;
+      o.esc={q,sug,fr,total,imp,custoTot,res:total-custoTot-imp};
+    }
+    return o;
+  });
+  const sum=(k,ke)=>R.lines.reduce((a,o)=>a+o[k]+(ke&&o.esc?o.esc[ke]:0),0);
+  R.tot={total:sum('total','total'),imp:sum('imp','imp'),custo:sum('custoTot','custoTot'),res:sum('res','res'),adm:sum('adm'),liq:sum('liq','res'),diesel:sum('diesel')};
+  R.tot.resPct=R.tot.total?R.tot.res/R.tot.total:0;
+  R.tot.liqPct=R.tot.total?R.tot.liq/R.tot.total:0;
+  R.tot.admPct=R.tot.total?R.tot.adm/R.tot.total:0;
+  R.tot.diePct=R.tot.total?R.tot.diesel/R.tot.total:0;
+  return R;
+}
+function calcCkr(C){
+  const o={};
+  const dep=C.veiculo&&C.anos?C.veiculo*(1-C.residual)/C.anos:0;
+  const enc=C.salario*C.encargos;
+  const pneus=C.vidaPneu&&C.kmMes?C.precoPneu/C.vidaPneu*C.kmMes*12:0;
+  const comb=C.kmMes&&C.cons?(C.kmMes*12)/C.cons*C.comb:0;
+  const fixos=[['Licenciamento e IPVA',C.ipva],['Seguros',C.seguros],['Salário do motorista',C.salario],['Encargos sociais',enc],['Depreciação',dep]];
+  const vars=[['Comissão e diárias',C.comissao],['Pedágios',C.pedagioMes*12],['Oficina, manutenção e revisão',C.oficina],['Emissão de AET',C.aet],['Lavação',C.lavacao],['Lubrificantes',C.lubrif],['Jogo de pneus',pneus],['Combustível',comb],['Diversos (celular)',C.diversos]];
+  const row=([n,a])=>({n,a,m:a/12,k:C.kmMes?a/12/C.kmMes:0});
+  o.fixos=fixos.map(row);o.vars=vars.map(row);
+  const s=(arr,k)=>arr.reduce((x,r)=>x+r[k],0);
+  o.tf={a:s(o.fixos,'a'),m:s(o.fixos,'m'),k:s(o.fixos,'k')};
+  o.tv={a:s(o.vars,'a'),m:s(o.vars,'m'),k:s(o.vars,'k')};
+  o.ckr={a:o.tf.a+o.tv.a,m:o.tf.m+o.tv.m,k:o.tf.k+o.tv.k};
+  const finA=C.veiculo*C.finMes*12;
+  o.fin={a:finA,m:finA/12,k:C.kmMes?finA/12/C.kmMes:0};
+  o.eco=o.fin.k+o.ckr.k;
+  o.final=C.lucro<1?o.eco/(1-C.lucro):0;
+  o.receita=C.kmMes*o.final;
+  return o;
+}
+function calcGui(S,R){
+  const g=S.gui,f=x=>({td:x.dia*x.dias,tm:x.mob+x.dia*x.dias});
+  const a=f(g.a),b=f(g.b);
+  const total=a.tm+b.tm+g.seguro+g.outros;
+  return {a,b,total,comImp:R.D7>0?total/R.D7:0};
+}
+
+/* ---------- campos ---------- */
+function get(path){return path.split('.').reduce((o,k)=>o==null?o:o[k],S)}
+function set(path,v){const ks=path.split('.');const last=ks.pop();const o=ks.reduce((o,k)=>o[k],S);o[last]=v}
+function F(path,label,o={}){
+  const v=get(path);
+  let shown=v==null?'':(o.pct?Number((v*100).toFixed(6)):v);
+  return `<label>${label}<input type="number" inputmode="decimal" step="${o.step||'any'}" min="${o.min??0}" data-path="${path}"${o.pct?' data-pct="1"':''}${o.nul?' data-nul="1"':''}${o.ph?` id="${o.ph}"`:''} value="${shown}"></label>`;
+}
+function CK(path,label){return `<label class="chk"><input type="checkbox" data-path="${path}" ${get(path)?'checked':''}>${label}</label>`}
+function SEL(path,label){return `<label>${label}<select data-path="${path}">${UFS.map(u=>`<option value="${u}" ${get(path)===u?'selected':''}>${u} - ${NAMES[u]}</option>`).join('')}</select></label>`}
+
+function CT(path,label){return `<label>${label}<input type="text" data-path="${path}" value="${esc(get(path))}"></label>`}
+function renderParams(){
+  document.getElementById('params').innerHTML=`
+  <details class="card" open><summary>Rota e combustível</summary>
+    <div class="grid">${SEL('P.o','UF de origem')}${CT('orc.origem','Cidade de origem')}${SEL('P.d','UF de destino')}${CT('orc.destino','Cidade de destino')}${F('P.kmIda','Km de ida')}${F('P.kmVolta','Km de volta')}
+    ${F('P.diesel','Diesel (R$ por litro)',{step:'0.01'})}${F('P.pedagio','Pedágio (R$ por eixo)',{step:'0.01'})}
+    ${F('P.diaria','Diária do motorista (R$)')}${F('P.salario','Salário e despesas por mês (R$)')}
+    ${F('P.arlaPreco','Arla 32 (R$ por litro)',{step:'0.01'})}${F('P.arlaCons','Arla por litro de diesel',{step:'0.001'})}</div>
+  </details>
+  <details class="card" open><summary>Impostos e margens</summary>
+    <div class="grid">
+      ${F('P.icmsOv','ICMS da rota (%)',{pct:1,nul:1,step:'0.01',ph:'icmsOv'})}${CK('P.icmsOn','Cobrar ICMS')}
+      ${F('P.comissao','Comissão (%)',{pct:1,step:'0.01'})}${F('P.cbs','CBS (%)',{pct:1,step:'0.01'})}
+      ${F('P.marg','Margem de segurança (%)',{pct:1,step:'0.01'})}
+      ${F('P.cssl','CSLL (%)',{pct:1,step:'0.01'})}${F('P.csslPres','Base da CSLL (%)',{pct:1,step:'0.01'})}
+      ${F('P.ir','IR (%)',{pct:1,step:'0.01'})}${F('P.irPres','Base do IR (%)',{pct:1,step:'0.01'})}
+      ${F('P.adm','Despesa administrativa (%)',{pct:1,step:'0.01'})}${F('P.lucro','Lucro (%)',{pct:1,step:'0.01'})}
+    </div>
+    <p class="auto" id="taxinfo"></p>
+    <p class="hint">Deixe o ICMS em branco para usar a tabela da rota.</p>
+  </details>
+  <details class="card"><summary>Seguro da carga</summary>
+    <div class="grid">${F('P.rctrOv','RCTR-C (%)',{pct:1,nul:1,step:'0.001',ph:'rctrOv'})}${F('P.rcdc','RC-DC (%)',{pct:1,step:'0.001'})}${F('P.fluvial','Fluvial (%)',{pct:1,step:'0.001'})}${F('P.rcv','RC-V (R$)')}</div>
+    <p class="hint">Deixe o RCTR-C em branco para usar a tabela da rota. Como na planilha, o RC-V é só informativo e não entra no custo.</p>
+  </details>`;
+}
+function svcHTML(L,i){
+  return `<div class="line svc" data-i="${i}">
+   <div class="lhead">
+     <div class="nm"><label>Serviço<input type="text" data-path="lines.${i}.nome" value="${esc(L.nome)}"></label></div>
+     <button class="btn" type="button" data-dup="${i}">Duplicar</button>
+     <button class="btn del" type="button" data-del="${i}">Remover</button>
+   </div>
+   <div class="lbody"><div class="grid">
+     ${F(`lines.${i}.outros`,'Valor cobrado (R$)')}${F(`lines.${i}.frete`,'Valor repassado (R$)')}${F(`lines.${i}.qtd`,'Quantidade')}${F(`lines.${i}.com`,'Comissão (%)',{pct:1,step:'0.01'})}
+   </div>
+   <p class="hint"><b>Cobrado:</b> o que a empresa do serviço cobra de você. <b>Repassado:</b> o que você repassa ao dono da carga. Valores de cada unidade. <b>Comissão:</b> percentual deste item, somado à comissão de Impostos e margens.</p></div>
+   <div class="res">
+     <div><small>Total cobrado</small><b data-o="rep"></b></div>
+     <div><small>Total repassado</small><b data-o="total"></b></div>
+     <div><small>Impostos</small><b data-o="impl"></b></div>
+     <div><small>Resultado líquido</small><b data-o="liq"></b> <small data-o="liqPct"></small></div>
+   </div>
+   <div class="bk" style="padding:8px 16px 12px"><small>Valor mínimo a repassar por unidade para cobrir o valor cobrado e os impostos: <b data-o="minv"></b></small> <button class="lk" type="button" data-usesug="${i}">Usar esse valor</button> <span class="flag" data-o="flag"></span></div>
+  </div>`;
+}
+function lineHTML(L,i){
+  if(L.servico)return svcHTML(L,i);
+  return `<div class="line" data-i="${i}">
+   <div class="lhead">
+     <div class="nm"><label>Equipamento ou serviço<input type="text" data-path="lines.${i}.nome" value="${esc(L.nome)}"></label></div>
+     ${L.servico?'':CK(`lines.${i}.esc.on`,'Com escolta')}
+     <button class="btn" type="button" data-dup="${i}">Duplicar</button>
+     <button class="btn del" type="button" data-del="${i}">Remover</button>
+   </div>
+   <div class="lbody">
+     <div class="grid">
+      ${F(`lines.${i}.qtd`,'Qtde de viagens')}${F(`lines.${i}.frete`,'Valor do frete por viagem (R$)')}
+      ${F(`lines.${i}.dias`,'Dias de viagem')}${F(`lines.${i}.eixos`,'Eixos para pedágio')}
+      ${F(`lines.${i}.kmlIda`,'Km por litro na ida',{step:'0.1'})}${F(`lines.${i}.kmlVolta`,'Km por litro na volta',{step:'0.1'})}
+      ${F(`lines.${i}.nf`,'Valor da carga, NF (R$)')}${F(`lines.${i}.outros`,'Despesas diversas e taxas (R$)')}
+      ${F(`lines.${i}.com`,'Comissão (%)',{pct:1,step:'0.01'})}
+     </div>
+     <div class="tyres">${CK(`lines.${i}.volta`,'Cobrar pedágio na volta')}${TYR.map((t,j)=>CK(`lines.${i}.pneus.${j}`,'Pneus: '+t)).join('')}</div>
+     ${L.esc.on&&!L.servico?`<div class="escbox"><b>Escolta deste pacote</b>
+       <div class="grid" style="margin-top:8px">${F(`lines.${i}.esc.custo`,'Custo da escolta por viagem (R$)')}${F(`lines.${i}.esc.qtd`,'Viagens com escolta',{nul:1,ph:'escq'+i})}${F(`lines.${i}.esc.frete`,'Valor cobrado por viagem (R$)',{nul:1,ph:'escf'+i})}</div>
+       <p class="hint">Deixe em branco para usar todas as viagens e o valor sugerido.</p></div>`:''}
+   </div>
+   <div class="res">
+     <div><small>Custo da viagem</small><b data-o="custo"></b></div>
+     <div><small>Sugestão de frete</small><b data-o="sug"></b><span class="flag" data-o="flag"></span> <button class="lk" type="button" data-usesug="${i}">Usar sugestão</button></div>
+     <div><small>Frete total</small><b data-o="total"></b></div>
+     <div><small>Resultado antes de lucro e adm.</small><b data-o="res"></b> <small data-o="resPct"></small></div>
+     <div><small>Resultado líquido</small><b data-o="liq"></b> <small data-o="liqPct"></small></div>
+     ${L.esc.on&&!L.servico?`<div><small>Escolta sugerida por viagem</small><b data-o="escsug"></b></div><div><small>Total do pacote com escolta</small><b data-o="pktotal"></b></div>`:''}
+   </div>
+   <details class="bk"><summary>Detalhe do custo por viagem</summary><table data-o="bk"></table></details>
+  </div>`;
+}
+function renderLines(){
+  document.getElementById('lines').innerHTML=S.lines.map(lineHTML).join('')||'<p class="hint">Nenhuma linha. Adicione um equipamento.</p>';
+  renderOrc();
+}
+/* ---------- dados do orçamento (aba Digitação) ---------- */
+const hojeISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const obsPadrao=(L,esc)=>{if(esc)return 'Cada viagem com escolta.';if(L.servico)return '';
+  const n=String(L.nome||''),m=/prancha/i.test(n)?'carreta prancha':/rodotrem/i.test(n)?'rodotrem':/extens/i.test(n)?'carreta extensiva':/normal|carreta/i.test(n)?'carreta normal':'';
+  return m?'Cada viagem com '+m+'.':'Cada viagem.'};
+function renderOrc(){
+  const el=$('orcbox');if(!el)return;
+  const was=$('orc')&&$('orc').open;
+  if(!S.orc.data)S.orc.data=hojeISO();
+  const T=(p,l,ph)=>`<label>${l}<input type="text" data-path="${p}" value="${esc(get(p))}" placeholder="${esc(ph||'')}"></label>`;
+  const nx=proximoNum(),ib=$('idbox');
+  if(ib&&!ib.contains(document.activeElement))ib.innerHTML=`<div class="card" id="idcard"><h2>Dados do orçamento</h2>
+   <div class="orcg">${T('orc.num','Nº do orçamento',nx?'Próximo: '+nx:'')}${T('cliente','Cliente','Ex.: Parque Eólico X')}
+    <label>Data<input type="date" data-path="orc.data" value="${esc(S.orc.data)}"></label>
+    ${T('orc.contato','Contato','A/C Fulano')}${T('orc.tel','Telefone')}${T('orc.email','E-mail')}</div>
+   <div class="orcg" style="grid-template-columns:1fr">${T('orc.objeto','Objeto (título da simulação)','Ex.: Ponte rolante, Caldeira modelo X')}</div>
+   <p class="hint">Estes campos vão para a proposta, para a cotação completa e para a linha da aba Digitação.</p></div>`;
+  el.innerHTML=`<details class="card" id="orc"${was?' open':''}><summary>Mais dados para a planilha Digitação</summary>
+   <div class="orcg">${T('orc.loc','Localização')}</div>
+   <div class="orch">Descritivos</div>
+   <div class="orcg">${S.orc.desc.map((x,i)=>T('orc.desc.'+i,'Descritivo '+(i+1))).join('')}</div>
+   <div class="orch">Observação de cada item</div>
+   <div class="orcg">${S.lines.map((l,i)=>`<label>${esc(l.nome||'Item')}<input type="text" data-path="lines.${i}.obs" data-dobs="${i}" value="${esc(l.obs)}"></label>`+(l.esc.on&&!l.servico?`<label>Escolta de ${esc(l.nome||'Item')}<input type="text" data-path="lines.${i}.esc.obs" data-dobs="e${i}" value="${esc(l.esc.obs)}"></label>`:'')).join('')||'<span class="hint">Adicione itens à cotação.</span>'}
+    ${T('orc.obsTotal','Observação do valor total')}</div>
+   <p class="hint" id="orcwarn"></p>
+   <div class="orch">Condições gerais</div>
+   <div class="orcg">${T('orc.cond.icms','ICMS')}${T('orc.cond.seguro','Seguro')}${T('orc.cond.ped','Pedágios')}${T('orc.cond.aut','Autorizações')}${T('orc.cond.pag','Condição de pagamento')}
+    ${T('orc.cond.carga','Carga e descarga')}${T('orc.cond.validade','Validade')}${T('orc.cond.prog','Programação')}${T('orc.cond.estadias','Estadias')}${T('orc.cond.transit','Transit time')}</div>
+   <p class="hint">O cliente, as UFs, o km e os valores vêm do simulador. As observações em branco usam o texto sugerido.</p>
+  </details>`;
+}
+function itensDig(Sx,R){
+  const it=[];
+  Sx.lines.forEach((l,i)=>{const o=R.lines[i];
+    it.push({v:+l.frete||0,q:+l.qtd||0,obs:l.obs||obsPadrao(l,false)});
+    if(o.esc)it.push({v:o.esc.fr,q:o.esc.q,obs:l.esc.obs||obsPadrao(l,true)});});
+  return it;
+}
+const newLine=serv=>({nome:serv?'Guindaste':'Novo equipamento',com:0,dias:0,eixos:0,volta:true,pneus:[false,false,false,false,false],kmlIda:0,kmlVolta:0,nf:0,outros:0,qtd:1,frete:0,servico:!!serv,esc:ESC0()});
+const PRE={
+  prancha:{nome:'Prancha',eixos:7,kmlIda:1.7,kmlVolta:2,pneus:[true,false,true,false,false],kmDia:250},
+  carreta:{nome:'Carreta',eixos:6,kmlIda:2.1,kmlVolta:2.3,pneus:[true,true,false,false,false],kmDia:600},
+  rodotrem:{nome:'Rodotrem',eixos:9,kmlIda:1.6,kmlVolta:2.3,pneus:[true,false,false,false,true],kmDia:600}
+};
+function addPreset(k){
+  if(k==='serv'){S.lines.push(newLine(true));renderLines();update();return}
+  const p=PRE[k],L={nome:p.nome,dias:Math.max(1,Math.ceil((S.P.kmIda+S.P.kmVolta)/p.kmDia)),eixos:p.eixos,volta:true,pneus:p.pneus.slice(),kmlIda:p.kmlIda,kmlVolta:p.kmlVolta,nf:0,outros:0,qtd:1,frete:0,servico:false,com:0,esc:ESC0()};
+  S.lines.push(L);
+  const R=calc(S);L.frete=Math.round(R.lines[S.lines.length-1].sug);   // já entra com o frete sugerido
+  renderLines();update();
+}
+function proposta(){
+  const R=window.__R,P=S.P,L=[`Cotação de frete${S.orc.num?' nº '+S.orc.num:''}${S.cliente.trim()?' - '+S.cliente.trim():''}`,...(S.orc.objeto.trim()?['Objeto: '+S.orc.objeto.trim()]:[]),`Rota: ${P.o} → ${P.d} (${nf(P.kmIda)} km de ida${P.kmVolta?' e '+nf(P.kmVolta)+' km de volta':''})`,''];
+  S.lines.forEach((l,i)=>{const o=R.lines[i];
+    if(l.servico)L.push(l.qtd>1?`${i+1}) ${l.qtd}x ${l.nome||'Serviço'}: ${brl(l.frete)} cada = ${brl(o.total)}`:`${i+1}) ${l.nome||'Serviço'}: ${brl(o.total)}`);
+    else L.push(`${i+1}) ${l.qtd} ${l.qtd>1?'viagens':'viagem'} - ${l.nome||'Item'}: ${brl(l.frete)} por viagem = ${brl(o.total)}`);
+    if(o.esc)L.push(`   Escolta (${o.esc.q} ${o.esc.q>1?'viagens':'viagem'}): ${brl(o.esc.fr)} por viagem = ${brl(o.esc.total)}`);});
+  L.push('','VALOR TOTAL DA OPERAÇÃO: '+brl(R.tot.total));
+  return L.join('\n');
+}
+
+/* ---------- saídas ---------- */
+const $=id=>document.getElementById(id);
+function cls(v){return v<0?'neg':'pos'}
+function update(){
+  const R=calc(S);window.__R=R;
+  const t=R.tot;
+  $('mbtot').textContent=brl(t.total);
+  $('summary').innerHTML=`
+    <small>Valor total da operação</small><div class="big">${brl(t.total)}</div>
+    <div class="pc">${S.lines.reduce((a,l)=>a+(+l.qtd||0),0)} viagens em ${S.lines.length} ${S.lines.length===1?'linha':'linhas'}</div>
+    ${S.lines.length?`<div class="sumlist">${S.lines.map((l,i)=>{const o=R.lines[i];return `<div><span>${esc(l.qtd+'x '+(l.nome||'Item'))}${o.esc?' + escolta':''}</span><span>${brl(o.total+(o.esc?o.esc.total:0))}</span></div>`}).join('')}</div>`:''}
+    <div style="margin-top:12px">
+    <div class="srow"><span>Custo das viagens</span><span>${brl(t.custo)}</span></div>
+    <div class="srow"><span>Impostos (${pc(t.total?t.imp/t.total:R.D8)})</span><span>${brl(t.imp)}</span></div>
+    <div class="srow"><span>Antes de lucro e adm.</span><span class="${cls(t.res)}">${brl(t.res)} (${pc(t.resPct)})</span></div>
+    <div class="srow"><span>Despesa administrativa</span><span>${brl(t.adm)}</span></div>
+    <div class="srow"><span><b>Resultado líquido</b></span><span class="${cls(t.liq)}">${brl(t.liq)} (${pc(t.liqPct)})</span></div>
+    <div class="srow"><span>Diesel total</span><span>${brl(t.diesel)} (${pc(t.diePct)})</span></div>
+    </div>
+    <button class="btnp" type="button" id="copyprop">Copiar proposta para o cliente</button>
+    <small id="copymsg" style="display:block;margin-top:6px;min-height:18px"></small>
+    <button class="btnp sec" type="button" id="xlprop" ${S.lines.length?'':'disabled'}>Baixar proposta em Excel</button>
+    <button class="btnp sec" type="button" id="xlfull" ${S.lines.length?'':'disabled'}>Baixar cotação completa em Excel</button>
+    <button class="btnp sec" type="button" id="dighist" ${S.lines.length?'':'disabled'}>Salvar no histórico (linha da Digitação)</button>
+    <small id="xlmsg" style="display:block;margin-top:6px;min-height:18px"></small>
+    <small style="display:block;color:#b4bec5">A proposta tem só os preços. A cotação completa inclui custos, impostos e margens, só para você. O histórico guarda o orçamento neste navegador e baixa a linha no formato da aba Digitação.</small>
+    ${R.D18>=1?'<div class="warnbox">Impostos, despesa administrativa e lucro somam 100% ou mais. A sugestão de frete não pode ser calculada.</div>':''}`;
+  $('taxinfo').innerHTML=`ICMS da tabela para ${S.P.o} para ${S.P.d}: <b>${pc(R.icmsTab,2)}</b> &nbsp; Total de impostos: <b>${pc(R.D8,2)}</b> &nbsp; Com despesa adm. e lucro: <b>${pc(R.D18,2)}</b>`;
+  const ph=(id,v)=>{const e=$(id);if(e)e.placeholder='Tabela: '+Number((v*100).toFixed(6)).toLocaleString('pt-BR')};
+  ph('icmsOv',R.icmsTab);ph('rctrOv',R.rctrTab);
+  document.querySelectorAll('.line').forEach(el=>{
+    const i=+el.dataset.i,o=R.lines[i],L=S.lines[i];if(!o)return;
+    const DUM={style:{}};
+    const q=k=>el.querySelector(`[data-o="${k}"]`)||DUM;
+    if(L.servico){q('rep').textContent=brl(o.custoTot);q('impl').textContent=brl(o.imp);q('minv').textContent=brl(o.sug);}
+    q('custo').textContent=brl(o.custo);q('sug').textContent=brl(o.sug);q('total').textContent=brl(o.total);
+    const r=q('res');r.textContent=brl(o.res);r.className=cls(o.res);q('resPct').textContent=pc(o.resPct);
+    const l=q('liq');l.textContent=brl(o.liq);l.className=cls(o.liq);q('liqPct').textContent=pc(o.liqPct);
+    if(o.esc){q('escsug').textContent=brl(o.esc.sug);q('pktotal').textContent=brl(o.total+o.esc.total);
+      const pf=$('escf'+i);if(pf)pf.placeholder='Sugerido: '+nf(Math.round(o.esc.sug));const pq=$('escq'+i);if(pq)pq.placeholder='Todas ('+(L.qtd||0)+')'}
+    q('flag').textContent=L.frete&&o.sug&&L.frete<Math.round(o.sug)?'Frete abaixo da sugestão':'';
+    q('bk').innerHTML=[['Diárias do motorista',o.dias],['Salário proporcional',o.sal],['Pedágios',o.ped],['Pneus',o.pneus],['Diesel na ida',o.dieIda],['Diesel na volta',o.dieVolta],['Arla 32',o.arla],['Seguro da carga',o.seguro],['Despesas diversas e taxas',o.outros]].map(([a,b])=>`<tr><td>${a}</td><td>${brl(b)}</td></tr>`).join('')+`<tr><td><b>Custo da viagem</b></td><td><b>${brl(o.custo)}</b></td></tr>`;
+  });
+  updateCkr();updatePneus(R);updateTables(R);
+  document.querySelectorAll('[data-dobs]').forEach(e=>{const k=e.dataset.dobs,esc_=k[0]==='e',L=S.lines[+(esc_?k.slice(1):k)];if(L)e.placeholder=obsPadrao(L,esc_)});
+  const w=$('orcwarn');if(w){const n=itensDig(S,R).length;w.textContent=n>7?`Atenção: a aba Digitação comporta 7 itens e esta cotação tem ${n}. Só os 7 primeiros vão para a linha.`:''}
+  try{window.claude?.hot?.snapshot(()=>({S}))}catch(e){}
+}
+
+/* ---------- custo por km ---------- */
+function renderCkr(){
+  const f=(k,l,o)=>F('ckr.'+k,l,o);
+  $('tab-custo-km').innerHTML=`<div class="layout"><div>
+   <div class="card"><h2>Dados do veículo</h2><div class="grid">
+    ${f('veiculo','Valor do veículo (R$)')}${f('anos','Anos para depreciação')}${f('residual','Valor residual (%)',{pct:1,step:'1'})}
+    ${f('kmMes','Quilometragem mensal')}${f('comb','Combustível (R$ por litro)',{step:'0.01'})}${f('cons','Consumo (km por litro)',{step:'0.1'})}
+    ${f('precoPneu','Jogo de pneus (R$)')}${f('vidaPneu','Vida útil do jogo (km)')}
+   </div></div>
+   <div class="card"><h2>Custos (valores por ano)</h2><div class="grid">
+    ${f('ipva','Licenciamento e IPVA')}${f('seguros','Seguros')}${f('salario','Salário do motorista')}${f('encargos','Encargos sociais (%)',{pct:1,step:'1'})}
+    ${f('comissao','Comissão e diárias')}${f('pedagioMes','Pedágios (por mês)')}${f('oficina','Oficina, manutenção e revisão')}${f('aet','Emissão de AET')}
+    ${f('lavacao','Lavação')}${f('lubrif','Lubrificantes')}${f('diversos','Diversos (celular)')}
+    ${f('finMes','Custo financeiro (% ao mês)',{pct:1,step:'0.01'})}${f('lucro','Lucro desejado (%)',{pct:1,step:'0.1'})}
+   </div></div></div>
+   <aside><div class="card" id="ckrout"></div></aside></div>`;
+}
+function updateCkr(){
+  const el=$('ckrout');if(!el)return;
+  const o=calcCkr(S.ckr);
+  const rows=a=>a.map(r=>`<tr><td>${r.n}</td><td>${brl(r.a)}</td><td>${brl(r.m)}</td><td>${brl4(r.k)}</td></tr>`).join('');
+  const tr=(n,x,c)=>`<tr class="${c||''}"><td>${n}</td><td>${brl(x.a)}</td><td>${brl(x.m)}</td><td>${brl4(x.k)}</td></tr>`;
+  el.innerHTML=`<h2>Custo por km rodado</h2><div class="scroll"><table class="tbl"><tr><th></th><th>Ano</th><th>Mês</th><th>Por km</th></tr>
+   ${rows(o.fixos)}${tr('Total fixos',o.tf,'tot')}${rows(o.vars)}${tr('Total variáveis',o.tv,'tot')}${tr('Custo por km rodado',o.ckr,'tot')}${tr('Custo financeiro',o.fin)}</table></div>
+   <div class="srow" style="margin-top:10px"><span>Custo econômico por km</span><span>${brl4(o.eco)}</span></div>
+   <div class="srow"><span><b>Custo total por km com lucro</b></span><span><b>${brl4(o.final)}</b></span></div>
+   <div class="srow"><span>Receita mensal necessária</span><span>${brl(o.receita)}</span></div>`;
+}
+
+/* ---------- pneus e guindastes ---------- */
+function renderPneus(){
+  $('tab-pneus-guindastes').innerHTML=`<div class="layout"><div>
+   <div class="card"><h2>Custo de pneus</h2>
+    <div class="grid">${F('pneus.preco','Pneu novo (R$)')}${F('pneus.km','Vida útil do pneu (km)')}</div>
+    <p class="auto" id="pneuinfo"></p>
+    <table class="tbl" style="margin-top:8px"><tr><th>Equipamento</th><th>Qtde de pneus</th><th>Custo a cada 1.000 km</th></tr>
+    ${CLS.map((n,i)=>`<tr><td>${n}</td><td><input type="number" inputmode="decimal" min="0" data-path="pneus.qtd.${i}" value="${S.pneus.qtd[i]}"></td><td data-pn="${i}"></td></tr>`).join('')}</table>
+    <p class="hint">Esse custo entra nas linhas do simulador em que o equipamento está marcado.</p></div>
+   <div class="card"><h2>Guindastes</h2>
+    <table class="tbl"><tr><th></th><th>80 ton</th><th>120 ton</th></tr>
+    <tr><td>Mobilização e desmobilização</td><td>${inp('gui.a.mob')}</td><td>${inp('gui.b.mob')}</td></tr>
+    <tr><td>Diária</td><td>${inp('gui.a.dia')}</td><td>${inp('gui.b.dia')}</td></tr>
+    <tr><td>Dias</td><td>${inp('gui.a.dias')}</td><td>${inp('gui.b.dias')}</td></tr>
+    <tr><td>Total das diárias</td><td data-g="ad"></td><td data-g="bd"></td></tr>
+    <tr><td>Diárias mais mobilização</td><td data-g="at"></td><td data-g="bt"></td></tr>
+    <tr><td>Seguro, rigging e diversos</td><td colspan="2">${inp('gui.seguro')}</td></tr>
+    <tr><td>Outros custos</td><td colspan="2">${inp('gui.outros')}</td></tr>
+    <tr class="tot"><td>Total com guindastes</td><td colspan="2" data-g="tot"></td></tr>
+    <tr class="tot"><td>Total com impostos</td><td colspan="2" data-g="imp"></td></tr></table>
+    <p class="hint">O total com impostos divide o total pelo fator (1 - impostos) do simulador.</p></div>
+  </div></div>`;
+}
+const inp=p=>`<input type="number" inputmode="decimal" min="0" data-path="${p}" value="${get(p)}">`;
+function updatePneus(R){
+  const e=$('pneuinfo');if(!e)return;
+  e.innerHTML=`Custo por pneu a cada 1.000 km: <b>${brl(R.pneuMil)}</b>`;
+  document.querySelectorAll('[data-pn]').forEach(td=>td.textContent=brl(R.cls[+td.dataset.pn]));
+  const g=calcGui(S,R),q=k=>document.querySelector(`[data-g="${k}"]`);
+  q('ad').textContent=brl(g.a.td);q('bd').textContent=brl(g.b.td);q('at').textContent=brl(g.a.tm);q('bt').textContent=brl(g.b.tm);
+  q('tot').textContent=brl(g.total);q('imp').textContent=brl(g.comImp);
+}
+
+/* ---------- tabelas ---------- */
+let tabMode='icms';
+function renderTables(){
+  $('tab-tabelas').innerHTML=`<div class="card"><h2>Tabelas por rota</h2>
+   <div class="seg"><button class="btn" type="button" data-tm="icms" aria-pressed="true">ICMS (%)</button><button class="btn" type="button" data-tm="seg" aria-pressed="false">Seguro RCTR-C (%)</button></div>
+   <p class="hint">Linhas: UF de origem. Colunas: UF de destino. A rota selecionada no simulador fica destacada. Para usar outro valor, preencha o campo de ICMS ou de RCTR-C no simulador.</p>
+   <div class="scroll" id="mxwrap"></div></div>`;
+}
+function updateTables(){
+  const w=$('mxwrap');if(!w||$('tab-tabelas').hidden)return;
+  const T=tabMode==='icms'?ICMS:SEG;
+  w.innerHTML='<table class="mx"><thead><tr><th>De \\ Para</th>'+UFS.map(u=>`<th>${u}</th>`).join('')+'</tr></thead><tbody>'+
+   UFS.map(o=>`<tr><th class="${o===S.P.o?'rh':''}">${o}</th>`+UFS.map(d=>`<td class="${o===S.P.o&&d===S.P.d?'hi':''}">${T[o+d]??''}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
+}
+
+/* ---------- eventos ---------- */
+function readVal(el){
+  if(el.type==='checkbox')return el.checked;
+  if(el.tagName==='SELECT'||el.type==='text'||el.type==='date')return el.value;
+  if(el.value==='')return el.dataset.nul?null:0;
+  let v=parseFloat(el.value);if(!isFinite(v))v=0;
+  return el.dataset.pct?v/100:v;
+}
+document.addEventListener('input',e=>{
+  const el=e.target,p=el.dataset&&el.dataset.path;if(!p)return;
+  set(p,readVal(el));
+  if(/\.esc\.on$/.test(p))renderLines();
+  update();
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del!==undefined){S.lines.splice(+b.dataset.del,1);renderLines();update();}
+  else if(b.dataset.dup!==undefined){const i=+b.dataset.dup;S.lines.splice(i+1,0,JSON.parse(JSON.stringify(S.lines[i])));renderLines();update();}
+  else if(b.dataset.usesug!==undefined){const i=+b.dataset.usesug;S.lines[i].frete=Math.round(window.__R.lines[i].sug);renderLines();update();}
+  else if(b.dataset.add){addPreset(b.dataset.add);}
+  else if(b.id==='xlprop'){exportarXlsx(false);}
+  else if(b.id==='xlfull'){exportarXlsx(true);}
+  else if(b.id==='dighist'){salvarHist();}
+  else if(b.id==='histall'){baixarHist(HVIS);}
+  else if(b.dataset.hdl!==undefined){baixarHist([+b.dataset.hdl]);}
+  else if(b.dataset.hop!==undefined){const h=loadHist()[+b.dataset.hop];if(h){S=norm(Object.assign(defaults(),JSON.parse(JSON.stringify(h.S))));renderAll();update();location.hash='simulador';showTab('simulador');}}
+  else if(b.dataset.hdel!==undefined){const a=loadHist(),del=a.splice(+b.dataset.hdel,1)[0];saveHist(a);renderHist();renderOrc();if(del)nuvemDel(del);}
+  else if(b.id==='copyprop'){const t=proposta(),done=m=>{const c=$('copymsg');if(c)c.textContent=m};
+    try{navigator.clipboard.writeText(t).then(()=>done('Proposta copiada.'),()=>done('Não foi possível copiar neste navegador.'))}catch(err){done('Não foi possível copiar neste navegador.')}}
+  else if(b.dataset.tm){tabMode=b.dataset.tm;document.querySelectorAll('[data-tm]').forEach(x=>x.setAttribute('aria-pressed',x===b));updateTables();}
+});
+window.__load=k=>{S=fromExample(k);renderAll();update();};   // só para testes
+
+/* cenários salvos neste navegador */
+const KEY='frete-cenarios-v1';
+function loadScn(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return null}}
+function saveScn(a){try{localStorage.setItem(KEY,JSON.stringify(a));return true}catch(e){return false}}
+function renderScn(){
+  const a=loadScn(),el=$('scnlist');
+  if(a===null){el.innerHTML='<p class="hint">Este navegador não permite salvar cenários.</p>';return}
+  el.innerHTML=a.map((s,i)=>`<div class="sl"><span>${esc(s.name)}</span><span><button class="btn" data-sl="${i}" type="button">Abrir</button> <button class="btn del" data-sd="${i}" type="button">Excluir</button></span></div>`).join('');
+}
+$('scnsave').onclick=()=>{
+  const name=$('scnname').value.trim()||('Cenário '+new Date().toLocaleDateString('pt-BR'));
+  const a=loadScn()||[];a.push({name,S:JSON.parse(JSON.stringify(S))});
+  if(saveScn(a)){$('scnname').value='';renderScn();}
+};
+$('scnlist').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const a=loadScn()||[];
+  if(b.dataset.sl!==undefined){const s=a[+b.dataset.sl];if(s){S=norm(Object.assign(defaults(),s.S));renderAll();update();}}
+  if(b.dataset.sd!==undefined){a.splice(+b.dataset.sd,1);saveScn(a);renderScn();}
+});
+
+/* ---------- exportar para Excel (.xlsx), sem bibliotecas ---------- */
+const XL_MIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const XS={def:0,bold:1,head:2,money:3,total:4,pct:5,int:6,title:7,wrap:8,moneyB:9,totalL:10,num2:11,text:12,warn:13,num4:14,pctB:15,totalPct:16,date:17};
+const XL_STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+'<numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;R$&quot;\\ #,##0.00"/><numFmt numFmtId="166" formatCode="0.0000"/></numFmts>'+
+'<fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFB3261E"/><name val="Calibri"/></font></fonts>'+
+'<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF262B30"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2B705"/><bgColor indexed="64"/></patternFill></fill></fills>'+
+'<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFCFD6DB"/></bottom><diagonal/></border></borders>'+
+'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+'<cellXfs count="18">'+
+'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
+'<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'+
+'<xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'+
+'<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'+
+'<xf numFmtId="164" fontId="1" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>'+
+'<xf numFmtId="10" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'+
+'<xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'+
+'<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>'+
+'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'+
+'<xf numFmtId="164" fontId="1" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/>'+
+'<xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'+
+'<xf numFmtId="4" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'+
+'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>'+
+'<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>'+
+'<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'+
+'<xf numFmtId="10" fontId="1" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/>'+
+'<xf numFmtId="10" fontId="1" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>'+
+'<xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'+
+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+const xe=s=>String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function colL(n){let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s}
+function cellXml(c,ref){
+  if(c==null)return '';
+  if(typeof c!=='object')c={v:c};
+  const s=c.s?` s="${c.s}"`:'';
+  if(c.f!=null)return `<c r="${ref}"${s}><f>${xe(c.f)}</f>${typeof c.v==='number'&&isFinite(c.v)?`<v>${c.v}</v>`:''}</c>`;
+  if(c.v==null||c.v==='')return c.s?`<c r="${ref}"${s}/>`:'';
+  if(typeof c.v==='number')return isFinite(c.v)?`<c r="${ref}"${s}><v>${c.v}</v></c>`:'';
+  return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xe(c.v)}</t></is></c>`;
+}
+function sheetXml(sh){
+  const rows=sh.rows.map((r,ri)=>{const cs=r.map((c,ci)=>cellXml(c,colL(ci)+(ri+1))).join('');return cs?`<row r="${ri+1}">${cs}</row>`:''}).join('');
+  const cols=sh.cols?`<cols>${sh.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>`:'';
+  const mg=sh.merges&&sh.merges.length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:'';
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"${sh.grid===false?' showGridLines="0"':''}/></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${rows}</sheetData>${mg}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+}
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC_T[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipStore(files){
+  const enc=new TextEncoder(),u16=v=>[v&255,(v>>8)&255],u32=v=>[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255];
+  const chunks=[],cd=[];let off=0;
+  files.forEach(f=>{
+    const nm=enc.encode(f.name),crc=crc32(f.data),sz=f.data.length;
+    const lh=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(sz),...u32(sz),...u16(nm.length),...u16(0)]);
+    chunks.push(lh,nm,f.data);
+    cd.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(sz),...u32(sz),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+    off+=lh.length+nm.length+sz;
+  });
+  const cdSize=cd.reduce((a,b)=>a+b.length,0);
+  const end=new Uint8Array([0x50,0x4b,5,6,...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cdSize),...u32(off),...u16(0)]);
+  const all=[...chunks,...cd,end],out=new Uint8Array(all.reduce((a,b)=>a+b.length,0));
+  let p=0;all.forEach(b=>{out.set(b,p);p+=b.length});return out;
+}
+function buildXlsx(sheets){
+  const enc=new TextEncoder(),n=sheets.length;
+  const ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+
+    sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')+
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
+  const rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  const wb='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+
+    sheets.map((s,i)=>`<sheet name="${xe(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')+'</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>';
+  const wbRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+    sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')+
+    `<Relationship Id="rId${n+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  const files=[['[Content_Types].xml',ct],['_rels/.rels',rels],['xl/workbook.xml',wb],['xl/_rels/workbook.xml.rels',wbRels],['xl/styles.xml',XL_STYLES],...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(s)])];
+  return zipStore(files.map(([name,txt])=>({name,data:enc.encode(txt)})));
+}
+
+/* conteúdo das planilhas */
+function xlDados(){
+  const R=window.__R,P=S.P;
+  const hoje=new Date().toLocaleDateString('pt-BR');
+  const rota=`${S.orc.origem.trim()?S.orc.origem.trim()+', ':''}${NAMES[P.o]} (${P.o}) para ${S.orc.destino.trim()?S.orc.destino.trim()+', ':''}${NAMES[P.d]} (${P.d}), ${nf(P.kmIda)} km de ida${P.kmVolta?' e '+nf(P.kmVolta)+' km de volta':''}`;
+  const cli=S.cliente.trim()||'-';
+  const pacotes=[];   // linhas da proposta e da análise interna
+  S.lines.forEach((l,i)=>{const o=R.lines[i];
+    if(l.servico)pacotes.push({item:l.nome||'Serviço',desc:'Serviço',tipo:'Serviço',q:+l.qtd||0,v:+l.frete||0,custo:o.custoTot,adm:0,com:l.com||0});
+    else{
+      pacotes.push({item:l.nome||'Equipamento',desc:'Frete por viagem',tipo:'Transporte',q:+l.qtd||0,v:+l.frete||0,custo:o.custoTot,adm:P.adm,com:l.com||0});
+      if(o.esc)pacotes.push({item:'Escolta - '+(l.nome||'Equipamento'),desc:'Escolta por viagem',tipo:'Escolta',q:o.esc.q,v:o.esc.fr,custo:o.esc.custoTot,adm:0,com:l.com||0});
+    }});
+  return {R,P,hoje,rota,cli,pacotes};
+}
+function xlCab(d){
+  const o=S.orc,dt=o.data?o.data.split('-').reverse().join('/'):d.hoje;
+  return [['Nº do orçamento',o.num],['Cliente',S.cliente.trim()],['Contato',o.contato],['Telefone',o.tel],['E-mail',o.email],['Data',dt],['Objeto',o.objeto],['Rota',d.rota]]
+    .filter(x=>String(x[1]||'').trim()!=='').map(([k,v])=>[{v:k,s:XS.bold},String(v)]);
+}
+function xlProposta(d){
+  const rows=[[{v:'Cotação de frete'+(S.orc.objeto.trim()?' - '+S.orc.objeto.trim():''),s:XS.title}],...xlCab(d),[],
+    ['Item','Descrição','Quantidade','Valor unitário','Total'].map(v=>({v,s:XS.head}))];
+  const first=rows.length+1;
+  d.pacotes.forEach((p,i)=>{const r=first+i;
+    rows.push([{v:p.item,s:XS.text},{v:p.desc,s:XS.text},{v:p.q,s:XS.int},{v:p.v,s:XS.money},{f:`C${r}*D${r}`,v:p.q*p.v,s:XS.money}]);});
+  const last=first+d.pacotes.length-1,tot=d.pacotes.reduce((a,p)=>a+p.q*p.v,0);
+  rows.push([{v:'VALOR TOTAL DA OPERAÇÃO',s:XS.totalL},{s:XS.totalL},{s:XS.totalL},{s:XS.totalL},{f:`SUM(E${first}:E${last})`,v:tot,s:XS.total}]);
+  rows.push([],[{v:'Valores em reais (R$).'}]);
+  return {name:'Proposta',cols:[34,26,12,18,20],rows,merges:['A1:E1',`A${rows.length-2}:D${rows.length-2}`],grid:false};
+}
+function xlPremissas(d){
+  const {R,P}=d,rows=[[{v:'Premissas da cotação',s:XS.title}],[{v:'Uso interno. Os impostos e a despesa administrativa abaixo alimentam a aba Interno.',s:XS.warn}],[{v:'Item',s:XS.head},{v:'Valor',s:XS.head}]];
+  const ref={},add=(k,label,cell)=>{rows.push([{v:label,s:XS.text},cell]);ref[k]='B'+rows.length};
+  add('o','Origem',{v:`${P.o} - ${NAMES[P.o]}`,s:XS.text});add('d','Destino',{v:`${P.d} - ${NAMES[P.d]}`,s:XS.text});
+  add('kmIda','Km de ida',{v:P.kmIda,s:XS.int});add('kmVolta','Km de volta',{v:P.kmVolta,s:XS.int});
+  add('diesel','Diesel (R$ por litro)',{v:P.diesel,s:XS.money});add('pedagio','Pedágio (R$ por eixo)',{v:P.pedagio,s:XS.money});
+  add('diaria','Diária do motorista',{v:P.diaria,s:XS.money});add('salario','Salário e despesas por mês',{v:P.salario,s:XS.money});
+  add('arlaP','Arla 32 (R$ por litro)',{v:P.arlaPreco,s:XS.money});add('arlaC','Arla por litro de diesel',{v:P.arlaCons,s:XS.num4});
+  add('icms','ICMS aplicado'+(P.icmsOn?'':' (desligado)'),{v:P.icmsOn?R.icmsRate:0,s:XS.pct});
+  add('cbs','CBS',{v:P.cbs,s:XS.pct});add('marg','Margem de segurança (somada aos impostos, como na planilha)',{v:P.marg,s:XS.pct});
+  add('cssl','CSLL',{v:P.cssl,s:XS.pct});add('bcssl','Base da CSLL',{v:P.csslPres,s:XS.pct});
+  add('ir','IR',{v:P.ir,s:XS.pct});add('bir','Base do IR',{v:P.irPres,s:XS.pct});add('com','Comissão',{v:P.comissao,s:XS.pct});
+  add('imp','Total de impostos',{f:`${ref.icms}+${ref.com}+${ref.cbs}+${ref.marg}+${ref.cssl}*${ref.bcssl}+${ref.ir}*${ref.bir}`,v:R.D8,s:XS.pctB});
+  add('adm','Despesa administrativa',{v:P.adm,s:XS.pct});add('lucro','Lucro desejado',{v:P.lucro,s:XS.pct});
+  add('rctr','Seguro RCTR-C',{v:R.rctr,s:XS.pct});add('rcdc','Seguro RC-DC',{v:P.rcdc,s:XS.pct});
+  return {sheet:{name:'Premissas',cols:[58,30],rows,merges:['A1:B1','A2:B2']},ref};
+}
+function xlInterno(d,ref){
+  const {R}=d,A=c=>`Premissas!$${ref[c].replace(/(\d+)/,'$$$1')}`;
+  const rows=[[{v:'Cotação completa',s:XS.title}],[{v:'Uso interno: contém custos e margens. Não envie esta aba ao cliente.',s:XS.warn}],...xlCab(d),[],
+    ['Item','Tipo','Qtde','Valor por unidade','Total cobrado do cliente','Custo total','Impostos','Despesa adm.','Resultado líquido','% líquido','Comissão do item'].map(v=>({v,s:XS.head}))];
+  const first=rows.length+1,S0={tot:0,cus:0,imp:0,adm:0,liq:0};
+  d.pacotes.forEach((p,i)=>{const r=first+i;
+    const tot=p.q*p.v,imp=tot*(R.D8+p.com),adm=tot*p.adm,liq=tot-p.custo-imp-adm;
+    S0.tot+=tot;S0.cus+=p.custo;S0.imp+=imp;S0.adm+=adm;S0.liq+=liq;
+    rows.push([{v:p.item,s:XS.text},{v:p.tipo,s:XS.text},{v:p.q,s:XS.int},{v:p.v,s:XS.money},{f:`C${r}*D${r}`,v:tot,s:XS.money},{v:p.custo,s:XS.money},
+      {f:`E${r}*(${A('imp')}+K${r})`,v:imp,s:XS.money},{f:p.adm?`E${r}*${A('adm')}`:'0',v:adm,s:XS.money},{f:`E${r}-F${r}-G${r}-H${r}`,v:liq,s:XS.moneyB},{f:`IF(E${r}=0,0,I${r}/E${r})`,v:tot?liq/tot:0,s:XS.pct},{v:p.com,s:XS.pct}]);});
+  const last=first+d.pacotes.length-1,sm=c=>({f:`SUM(${c}${first}:${c}${last})`});
+  rows.push([{v:'TOTAL DA OPERAÇÃO',s:XS.totalL},{s:XS.totalL},{s:XS.totalL},{s:XS.totalL},{...sm('E'),v:S0.tot,s:XS.total},{...sm('F'),v:S0.cus,s:XS.total},{...sm('G'),v:S0.imp,s:XS.total},{...sm('H'),v:S0.adm,s:XS.total},{...sm('I'),v:S0.liq,s:XS.total},
+    {f:`IF(E${last+1}=0,0,I${last+1}/E${last+1})`,v:S0.tot?S0.liq/S0.tot:0,s:XS.totalPct}]);
+  rows.push([],[{v:'Impostos = total cobrado x (total de impostos da aba Premissas + comissão do item). No serviço, "Valor por unidade" é o valor repassado ao dono da carga e "Custo total" é o valor cobrado pela empresa do serviço.'}]);
+  return {name:'Interno',cols:[34,14,8,18,22,18,16,16,18,12,16],rows,merges:['A1:K1','A2:K2']};
+}
+function slug(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40)}
+const salvarXlsx=(bytes,nome)=>salvarArq(bytes,nome,XL_MIME);
+async function salvarArq(bytes,nome,mime){
+  const msg=t=>{['xlmsg','histmsg'].forEach(id=>{const m=$(id);if(m)m.textContent=t})};
+  try{
+    let dl=null;try{dl=await window.claude?.use?.('downloads')}catch(e){}
+    if(dl){await dl.save({filename:nome,data:bytes});msg('Arquivo pronto: '+nome);return}
+    const url=URL.createObjectURL(new Blob([bytes],{type:mime}));
+    const a=document.createElement('a');a.href=url;a.download=nome;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);msg('Arquivo baixado: '+nome);
+  }catch(e){msg(e&&e.code==='declined'?'Download cancelado.':'Não foi possível baixar o arquivo neste navegador.')}
+}
+function exportarXlsx(completo){
+  if(!S.lines.length)return;
+  const d=xlDados(),dia=new Date().toISOString().slice(0,10),base=slug(S.cliente)||'frete';
+  let sheets;
+  if(completo){const pr=xlPremissas(d);sheets=[xlProposta(d),xlInterno(d,pr.ref),pr.sheet]}
+  else sheets=[xlProposta(d)];
+  return salvarXlsx(buildXlsx(sheets),(completo?'Cotacao_completa_':'Proposta_')+base+'_'+dia+'.xlsx');
+}
+
+
+/* ---------- histórico e linha no formato da aba Digitação ---------- */
+const HKEY='frete-historico-v1';
+function loadHist(){try{return JSON.parse(localStorage.getItem(HKEY)||'[]')}catch(e){return []}}
+function saveHist(a){try{localStorage.setItem(HKEY,JSON.stringify(a));return true}catch(e){return false}}
+function proximoNum(){const n=loadHist().map(h=>String(h.num)).filter(x=>/^\d+$/.test(x)).map(Number);return n.length?String(Math.max(...n)+1):''}
+const DIG_HEAD=['Nº Orçamento','Cliente','Contato','Telefone','e-mail','Data','Origem','UF','Destino','UF','Localização','Km','Pedágios','Objeto','Descritivo_1','Descritivo_2','Descritivo_3','Descritivo_4','Descritivo_5','Descritivo_6','Descritivo_7',
+  'Vr. Frete_1','Qt.1','Observação','Vr. Frete_2','Qt.2','Observação','Vr. Frete_3','Qt.3','Observação','Vr. Frete_4','Qt.4','Observação','Vr. Frete_5','Qt.5','Observação','Vr. Frete_6','Qt.6','Observação','Vr. Frete_7','Qt.7','Observação',
+  'VALOR TOTAL','Observação','ICMS','Seguro','Pedágios','Autorizações','Condição Pagto','Carga/Descarga','Validade','Programação','Estadias','Transit Time'];
+const serialData=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');if(!m)return null;return Math.round(Date.UTC(+m[1],+m[2]-1,+m[3])/86400000)+25569};
+function digRow(Sx,r){
+  const R=calc(Sx),o=Sx.orc,P=Sx.P,c=o.cond,it=itensDig(Sx,R).slice(0,7);
+  const nf0=Sx.lines.findIndex(l=>!l.servico),ped=nf0>=0?R.lines[nf0].ped:0;
+  const num=/^\d+$/.test(String(o.num).trim())?Number(o.num):String(o.num||'').trim();
+  const row=new Array(54).fill(null),T=v=>({v:v==null?'':String(v)});
+  row[0]=num===''?null:{v:num};row[1]=T(Sx.cliente.trim());row[2]=T(o.contato);row[3]=T(o.tel);row[4]=T(o.email);
+  const sd=serialData(o.data);row[5]=sd?{v:sd,s:XS.date}:null;
+  row[6]=T(o.origem);row[7]=T(P.o);row[8]=T(o.destino);row[9]=T(P.d);row[10]=T(o.loc);
+  row[11]=P.kmIda?{v:P.kmIda}:null;row[12]=ped?{v:ped,s:XS.num2}:null;row[13]=T(o.objeto);
+  for(let k=0;k<7;k++)row[14+k]=T(o.desc[k]);
+  it.forEach((x,k)=>{row[21+3*k]={v:x.v,s:XS.num2};row[22+3*k]={v:x.q};row[23+3*k]=T(x.obs)});
+  const L=n=>colL(n);let f=[],tot=0;
+  for(let k=0;k<7;k++){f.push(`(${L(21+3*k)}${r}*${L(22+3*k)}${r})`);if(it[k])tot+=it[k].v*it[k].q}
+  row[42]={f:f.join('+'),v:tot,s:XS.num2};row[43]=T(o.obsTotal);
+  ['icms','seguro','ped','aut','pag','carga','validade','prog','estadias','transit'].forEach((k,j)=>row[44+j]=T(c[k]));
+  return row;
+}
+function xlDigitacao(lista){
+  const rows=[[{v:'Transportes Luckmann Ltda.',s:XS.title}],[{v:'CONTROLE DE ORÇAMENTOS',s:XS.bold}],DIG_HEAD.map((_,i)=>({v:i+1})),[],DIG_HEAD.map(v=>({v,s:XS.head}))];
+  lista.forEach((Sx,i)=>rows.push(digRow(Sx,6+i)));
+  const w=DIG_HEAD.map(h=>/Descritivo|Objeto|Cliente|Observação|Carga|Estadias|Seguro|ICMS|Condição|Programação|e-mail|Contato/.test(h)?34:(/Data|Telefone|Origem|Destino|Localização/.test(h)?16:13));
+  return {name:'Digitação',cols:w,rows};
+}
+function resumoHist(Sx){const R=calc(Sx);return {num:String(Sx.orc.num||''),data:Sx.orc.data||'',cliente:Sx.cliente.trim(),rota:Sx.P.o+' para '+Sx.P.d,total:R.tot.total,S:JSON.parse(JSON.stringify(Sx)),salvo:new Date().toISOString()}}
+function salvarHist(){
+  if(!S.lines.length)return;
+  if(!String(S.orc.num).trim()){const n=proximoNum();if(n){S.orc.num=n;const e=document.querySelector('[data-path="orc.num"]');if(e)e.value=n}}
+  const h=resumoHist(S),a=loadHist(),i=h.num?a.findIndex(x=>x.num===h.num):-1;
+  if(i>=0)a[i]=h;else a.push(h);
+  const ok=saveHist(a);renderHist();nuvemPush(h);
+  const base='Digitacao_'+(h.num||'sem_numero')+'_'+(slug(S.cliente)||'frete');
+  salvarXlsx(buildXlsx([xlDigitacao([S])]),base+'.xlsx').then(()=>{const m=$('xlmsg');if(m&&m.textContent&&!ok)m.textContent+=' (não foi possível guardar no histórico deste navegador)';else if(m&&ok)m.textContent+=' Salvo no histórico.'});
+}
+function baixarHist(idx){
+  const a=loadHist(),l=idx.map(i=>a[i]).filter(Boolean).map(h=>norm(Object.assign(defaults(),JSON.parse(JSON.stringify(h.S)))));
+  if(!l.length)return;
+  salvarXlsx(buildXlsx([xlDigitacao(l)]),l.length===1?'Digitacao_'+(a[idx[0]].num||'sem_numero')+'.xlsx':'Historico_Digitacao_'+hojeISO()+'.xlsx');
+}
+let HREC=[],HVIS=[],HF={q:'',de:'',ate:'',c:{}},HS={c:null,d:1},HALL=false;
+const fold=t=>String(t==null?'':t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const HMONEY=new Set([12,21,24,27,30,33,36,39,42]);
+const HSIMPLE=[0,5,1,13,'r',42];
+const hcols=()=>HALL?DIG_HEAD.map((_,k)=>k):HSIMPLE;
+const hname=k=>k==='r'?'Rota':DIG_HEAD[k];
+const hval=(r,k)=>k==='r'?r.rota:r.raw[k];
+const hdisp=(r,k)=>k==='r'?r.rota:r.disp[k];
+function hrecs(){
+  return loadHist().map((h,i)=>{
+    const Sx=norm(Object.assign(defaults(),JSON.parse(JSON.stringify(h.S)))),row=digRow(Sx,6);
+    const raw=row.map(c=>c==null?'':c.v);
+    const disp=raw.map((v,k)=>{
+      if(v===''||v==null)return '';
+      if(k===5&&typeof v==='number'){const d=new Date(Math.round((v-25569)*86400000)).toISOString();return d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4)}
+      if(HMONEY.has(k)&&typeof v==='number')return nf(v,2);
+      return String(v)});
+    const o=Sx.orc,rota=(o.origem?o.origem+'/':'')+Sx.P.o+' → '+(o.destino?o.destino+'/':'')+Sx.P.d;
+    return {i,raw,disp,rota,iso:o.data||'',txt:fold(disp.join(' ')+' '+rota)};
+  });
+}
+const bkHTML=()=>`<div class="bkbox"><b>Backup do histórico</b>
+   <p class="hint" style="margin:4px 0 8px">Guarda o histórico e os cenários salvos em um arquivo no seu computador. Se o navegador perder os dados, restaure o arquivo aqui.</p>
+   <button class="btn" type="button" id="bkup">Salvar backup</button>
+   <label class="btn" style="display:inline-block;cursor:pointer;margin-left:6px">Restaurar backup<input type="file" id="bkin" accept=".json,application/json" hidden></label></div>`;
+function renderHist(){
+  const el=$('tab-historico');if(!el)return;
+  HREC=hrecs();
+  if(!HREC.length){el.innerHTML=`<div class="card"><h2>Histórico de orçamentos</h2><p class="hint">Nenhum orçamento salvo ainda. Monte a cotação e use o botão "Salvar no histórico" no resumo.</p>${nuvemHTML()}${bkHTML()}<small id="histmsg" style="display:block;min-height:18px"></small></div>`;return}
+  const cols=hcols();
+  el.innerHTML=`<div class="card"><h2>Histórico de orçamentos</h2>
+   <div class="hbar">
+    <label class="hq">Buscar<input type="text" data-hf="q" value="${esc(HF.q)}" placeholder="Cliente, cidade, objeto, nº..."></label>
+    <label>Data de<input type="date" data-hf="de" value="${esc(HF.de)}"></label><label>até<input type="date" data-hf="ate" value="${esc(HF.ate)}"></label>
+    <button class="btn" type="button" id="hclear">Limpar</button>
+   </div>
+   <label class="chk hallchk" style="margin:0 0 8px"><input type="checkbox" id="hall" ${HALL?'checked':''}>Mostrar todas as colunas da Digitação (com filtro por coluna)</label>
+   <div class="scroll hscroll"><table class="hist"><thead><tr><th class="hact">Ações</th>${cols.map(k=>`<th><span class="hl" data-hs="${k}">${esc(hname(k))}</span>${HALL?`<input type="text" data-hfc="${k}" value="${esc(HF.c[k]||'')}">`:''}</th>`).join('')}</tr></thead><tbody id="hbody"></tbody></table></div>
+   <p style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="histall" type="button">Baixar em Excel (formato Digitação)</button><span id="hcount" class="hint" style="margin:0"></span></p>
+   <p class="hint" style="margin-top:6px"><span class="dsk">Clique no nome da coluna para ordenar. </span>O histórico fica neste aparelho e, se você entrar na nuvem, também online. Para levar à planilha, baixe o Excel e copie as linhas a partir da linha 6 para o fim da aba Digitação.</p>
+   ${nuvemHTML()}${bkHTML()}
+   <small id="histmsg" style="display:block;margin-top:6px;min-height:18px"></small></div>`;
+  fillHist();
+}
+function fillHist(){
+  const b=$('hbody');if(!b)return;
+  const cols=hcols(),q=fold(HF.q.trim()),cf=HALL?Object.entries(HF.c).filter(([,v])=>String(v).trim()).map(([k,v])=>[+k,fold(v.trim())]):[];
+  let a=HREC.filter(r=>(!q||r.txt.includes(q))&&(!HF.de||(r.iso&&r.iso>=HF.de))&&(!HF.ate||(r.iso&&r.iso<=HF.ate))&&cf.every(([k,v])=>fold(r.disp[k]).includes(v)));
+  if(HS.c!=null&&cols.includes(HS.c)){const k=HS.c,d=HS.d;a=a.slice().sort((x,y)=>{const u=hval(x,k),v=hval(y,k),eu=u===''||u==null,ev=v===''||v==null;
+    if(eu||ev)return eu&&ev?0:(eu?1:-1);return (typeof u==='number'&&typeof v==='number'?u-v:fold(u).localeCompare(fold(v),'pt-BR',{numeric:true}))*d})}
+  HVIS=a.map(r=>r.i);
+  b.innerHTML=a.map(r=>`<tr><td class="hact"><button class="btn" data-hop="${r.i}" type="button">Abrir</button> <button class="btn" data-hdl="${r.i}" type="button">Baixar</button> <button class="btn del" data-hdel="${r.i}" type="button">Excluir</button></td>`+
+    cols.map(k=>{const t=hdisp(r,k);return `<td${HMONEY.has(k)||k===11||k===0?' class="n"':''} data-l="${esc(hname(k))}" title="${esc(t)}">${esc(t)}</td>`}).join('')+'</tr>').join('')||`<tr><td colspan="${cols.length+1}" class="hint" style="padding:14px">Nenhum orçamento com esses filtros.</td></tr>`;
+  document.querySelectorAll('#tab-historico [data-hs]').forEach(s=>{const k=s.dataset.hs==='r'?'r':+s.dataset.hs;s.textContent=hname(k)+(HS.c===k?(HS.d>0?' ▲':' ▼'):'')});
+  const tot=a.reduce((x,r)=>x+(+r.raw[42]||0),0),c=$('hcount');
+  if(c)c.textContent=`${a.length} de ${HREC.length} orçamentos. Soma dos valores: ${brl(tot)}`;
+  const h=$('histall');if(h){h.disabled=!a.length;h.textContent=a.length===HREC.length?'Baixar todos em Excel (formato Digitação)':`Baixar os ${a.length} exibidos em Excel (formato Digitação)`}
+}
+function backupObj(){return {tipo:'frete-backup',versao:1,criado:new Date().toISOString(),historico:loadHist(),cenarios:loadScn()||[]}}
+function salvarBackup(){
+  const b=backupObj();
+  salvarArq(new TextEncoder().encode(JSON.stringify(b)),'Backup_simulador_frete_'+hojeISO()+'.json','application/json');
+}
+const okS=x=>x&&typeof x==='object'&&x.P&&typeof x.P==='object'&&Array.isArray(x.lines);
+async function restaurarBackup(file){
+  const m=t=>{const e=$('histmsg');if(e)e.textContent=t};
+  try{
+    if(file.size>20*1024*1024){m('Arquivo grande demais para ser um backup deste app.');return}
+    const d=JSON.parse(await file.text());
+    if(!d||d.tipo!=='frete-backup'||!Array.isArray(d.historico)||!Array.isArray(d.cenarios||[])){m('Este arquivo não parece um backup do simulador.');return}
+    const h=loadHist(),keyH=x=>String(x.num||'')?'n'+x.num:'t'+x.salvo;
+    let addH=0,updH=0;
+    d.historico.filter(x=>x&&okS(x.S)).forEach(x=>{
+      const e={num:String(x.num||''),data:String(x.data||''),cliente:String(x.cliente||''),rota:String(x.rota||''),total:+x.total||0,S:x.S,salvo:String(x.salvo||new Date().toISOString())};
+      const i=h.findIndex(y=>keyH(y)===keyH(e));
+      if(i<0){h.push(e);addH++}else if(e.salvo>String(h[i].salvo||'')){h[i]=e;updH++}});
+    const sc=loadScn()||[];let addS=0;
+    (d.cenarios||[]).filter(x=>x&&typeof x.name==='string'&&okS(x.S)).forEach(x=>{
+      if(!sc.some(y=>y.name===x.name&&JSON.stringify(y.S)===JSON.stringify(x.S))){sc.push({name:x.name,S:x.S});addS++}});
+    const ok=saveHist(h)&&saveScn(sc);
+    renderHist();renderScn();renderOrc();if(SES)nuvemSync();
+    m(ok?`Backup restaurado: ${addH} orçamento(s) novo(s), ${updH} atualizado(s) e ${addS} cenário(s) novo(s).`:'Não foi possível gravar no navegador.');
+  }catch(e){m('Não foi possível ler este arquivo.')}
+}
+(()=>{const t=document.getElementById('tab-historico');
+  t.addEventListener('input',e=>{const el=e.target;
+    if(el.dataset.hf){HF[el.dataset.hf]=el.value;fillHist()}
+    else if(el.dataset.hfc!==undefined){HF.c[el.dataset.hfc]=el.value;fillHist()}});
+  t.addEventListener('change',e=>{if(e.target.id==='hall'){HALL=e.target.checked;HS={c:null,d:1};renderHist()}
+    else if(e.target.id==='bkin'){const f=e.target.files[0];if(f)restaurarBackup(f);e.target.value=''}});
+  t.addEventListener('click',e=>{
+    const s=e.target.closest('[data-hs]');
+    if(s){const k=s.dataset.hs==='r'?'r':+s.dataset.hs;if(HS.c===k){if(HS.d>0)HS.d=-1;else HS.c=null}else{HS.c=k;HS.d=1}fillHist();return}
+    if(e.target.closest('#bkup')){salvarBackup();return}
+    if(e.target.closest('#hclear')){HF={q:'',de:'',ate:'',c:{}};HS={c:null,d:1};renderHist()}});
+})();
+/* ---------- nuvem (Supabase) ---------- */
+const SB_URL='https://hwznsqvlzwjzbudtqfci.supabase.co',SB_KEY='sb_publishable_KE01itwrRg9MOUsUUWPVkw_opV9-2yQ',SKEY='frete-sb-sessao';
+let SES=null;try{SES=JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){}
+let NMSG='',NBUSY=false;
+const sesSave=s=>{SES=s;try{s?localStorage.setItem(SKEY,JSON.stringify(s)):localStorage.removeItem(SKEY)}catch(e){}};
+const hkey=x=>String(x.num||'')?'n'+x.num:'t'+x.salvo;
+async function sbReq(path,opt){
+  const r=await fetch(SB_URL+path,opt);let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok)throw Object.assign(new Error((j&&(j.msg||j.message||j.error_description||j.error))||('Erro '+r.status)),{status:r.status});
+  return j;
+}
+function sesFrom(j){return {access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600),email:(j.user&&j.user.email)||(SES&&SES.email)||''}}
+async function sbAuth(){
+  if(!SES)throw new Error('Não conectado.');
+  if(SES.expires_at-60<Date.now()/1000){
+    try{sesSave(sesFrom(await sbReq('/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:SES.refresh_token})})))}
+    catch(e){if(e.status>=400&&e.status<500)sesSave(null);throw e}
+  }
+  return {apikey:SB_KEY,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json'};
+}
+async function nuvemLogin(email,senha){
+  sesSave(sesFrom(await sbReq('/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({email,password:senha})})));
+}
+async function nuvemPush(h){
+  if(!SES)return;
+  try{await sbReq('/rest/v1/orcamentos?on_conflict=user_id,numero',{method:'POST',headers:Object.assign(await sbAuth(),{Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({numero:hkey(h),saved_at:h.salvo,dados:h})});NMSG='Salvo na nuvem.'}
+  catch(e){NMSG='Salvo só neste aparelho. Não foi possível enviar para a nuvem: '+e.message}
+  const m=$('nmsg');if(m)m.textContent=NMSG;
+}
+async function nuvemDel(h){
+  if(!SES)return;
+  try{await sbReq('/rest/v1/orcamentos?numero=eq.'+encodeURIComponent(hkey(h)),{method:'DELETE',headers:Object.assign(await sbAuth(),{Prefer:'return=minimal'})});NMSG='Excluído também na nuvem.'}
+  catch(e){NMSG='Excluído só neste aparelho: '+e.message}
+  const m=$('nmsg');if(m)m.textContent=NMSG;
+}
+async function nuvemSync(){
+  if(!SES||NBUSY)return;NBUSY=true;
+  try{
+    const H=await sbAuth(),rows=await sbReq('/rest/v1/orcamentos?select=numero,saved_at,dados&order=saved_at.desc&limit=5000',{headers:H});
+    const loc=loadHist(),mapa=new Map(loc.map(x=>[hkey(x),x]));let baixou=0,subiu=[];
+    rows.forEach(r=>{const d=r.dados;if(!d||!okS(d.S))return;const k=hkey(d),l=mapa.get(k);
+      if(!l){mapa.set(k,d);baixou++}else if(String(d.salvo)>String(l.salvo)){mapa.set(k,d);baixou++}});
+    const nuv=new Map(rows.map(r=>[r.numero,r.saved_at]));
+    mapa.forEach((x,k)=>{const t=nuv.get(k);if(!t||new Date(x.salvo)>new Date(t))subiu.push(x)});
+    saveHist([...mapa.values()]);
+    if(subiu.length)await sbReq('/rest/v1/orcamentos?on_conflict=user_id,numero',{method:'POST',headers:Object.assign(await sbAuth(),{Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify(subiu.map(x=>({numero:hkey(x),saved_at:x.salvo,dados:x})))});
+    NMSG=`Sincronizado: ${baixou} recebido(s) da nuvem, ${subiu.length} enviado(s). Total: ${mapa.size}.`;
+  }catch(e){NMSG='Não foi possível sincronizar: '+e.message}
+  NBUSY=false;renderHist();
+}
+const nuvemHTML=()=>SES
+ ?`<div class="bkbox"><b>Nuvem</b> <span class="hint">conectado como ${esc(SES.email||'')}</span>
+   <p style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn pri" type="button" id="nsync">Sincronizar agora</button><button class="btn" type="button" id="nout">Sair</button></p>
+   <p style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="password" id="npw" placeholder="Nova senha (mín. 8 caracteres)" autocomplete="new-password" style="max-width:260px"><button class="btn" type="button" id="npwgo">Trocar senha</button></p>
+   <small id="nmsg" style="display:block;min-height:18px">${esc(NMSG)}</small></div>`
+ :`<div class="bkbox"><b>Nuvem</b> <span class="hint">entre para guardar o histórico online e ver o mesmo histórico no computador e no celular</span>
+   <p style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="email" id="nemail" placeholder="E-mail" autocomplete="username" style="max-width:240px"><input type="password" id="nsenha" placeholder="Senha" autocomplete="current-password" style="max-width:200px"><button class="btn pri" type="button" id="nin">Entrar</button></p>
+   <small id="nmsg" style="display:block;min-height:18px">${esc(NMSG)}</small></div>`;
+(()=>{const t=document.getElementById('tab-historico');
+  t.addEventListener('click',async e=>{
+    const m=txt=>{NMSG=txt;const x=$('nmsg');if(x)x.textContent=txt};
+    if(e.target.closest('#nin')){const em=$('nemail').value.trim(),pw=$('nsenha').value;if(!em||!pw){m('Informe e-mail e senha.');return}
+      m('Entrando...');try{await nuvemLogin(em,pw);await nuvemSync()}catch(er){m(er.status===400?'E-mail ou senha incorretos.':'Não foi possível entrar: '+er.message)}}
+    else if(e.target.closest('#nsync'))nuvemSync();
+    else if(e.target.closest('#nout')){sesSave(null);NMSG='Você saiu da nuvem. O histórico continua salvo neste aparelho.';renderHist()}
+    else if(e.target.closest('#npwgo')){const pw=$('npw').value;if(pw.length<8){m('A senha precisa ter pelo menos 8 caracteres.');return}
+      try{await sbReq('/auth/v1/user',{method:'PUT',headers:await sbAuth(),body:JSON.stringify({password:pw})});$('npw').value='';m('Senha alterada.')}catch(er){m('Não foi possível trocar a senha: '+er.message)}}
+  });
+  t.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='nsenha'||e.target.id==='nemail'))$('nin').click()});
+})();
+/* abas */
+const TABS=[['simulador','Simulador'],['historico','Histórico'],['custo-km','Custo por km'],['pneus-guindastes','Pneus e guindastes'],['tabelas','Tabelas ICMS e seguro']];
+function showTab(id){
+  if(!TABS.some(t=>t[0]===id))id='simulador';
+  TABS.forEach(([k])=>{$('tab-'+k).hidden=k!==id});
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===id));
+  document.body.dataset.tab=id;
+  updateTables();
+}
+$('mbgo').onclick=()=>$('summary').scrollIntoView({behavior:'smooth',block:'start'});
+addEventListener('focusin',e=>{if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))document.body.dataset.typing='1'});
+addEventListener('focusout',()=>{setTimeout(()=>{if(!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement&&document.activeElement.tagName))delete document.body.dataset.typing},120)});
+$('tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="false">${l}</button>`).join('');
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){location.hash=b.dataset.t;showTab(b.dataset.t)}});
+addEventListener('hashchange',()=>showTab(location.hash.slice(1)));
+
+function renderAll(){renderParams();renderLines();renderCkr();renderPneus();renderTables();renderScn();renderHist();}
+function start(d){
+  if(d&&d.S&&d.S.P&&d.S.lines){S=norm(Object.assign(defaults(),d.S))}
+  renderAll();update();showTab(location.hash.slice(1));
+  if(SES)nuvemSync();
+}
+window.__t={calc,calcCkr,fromExample,EXS:Object.keys(EX)};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
